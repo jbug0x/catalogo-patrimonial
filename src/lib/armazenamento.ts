@@ -121,6 +121,21 @@ export async function urlLeituraR2(chave: string): Promise<string | null> {
   return urlAssinadaR2(chave, "GET", VALIDADE_LEITURA_S);
 }
 
+/** Bytes de um arquivo (usado para embutir miniaturas no Excel). Null se não existir. */
+export async function lerArquivo(chave: string): Promise<Buffer | null> {
+  if (!REGEX_CHAVE.test(chave)) return null;
+  try {
+    if (driver() === "r2") {
+      const { cliente, url } = r2();
+      const resposta = await cliente.fetch(url(chave));
+      return resposta.ok ? Buffer.from(await resposta.arrayBuffer()) : null;
+    }
+    return await lerLocal(chave);
+  } catch {
+    return null;
+  }
+}
+
 /** Apaga arquivos; falhas são só registradas (o registro no banco já saiu). */
 export async function removerArquivos(chaves: string[]) {
   await Promise.all(
