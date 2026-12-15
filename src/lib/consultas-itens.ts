@@ -1,7 +1,10 @@
 import "server-only";
 import { aliasedTable, and, asc, count, desc, eq, ilike, isNotNull, or, sql, type SQL } from "drizzle-orm";
 import { db } from "@/db";
-import { fotosItem, historico, itens, salas, setores, usuarios, type EstadoItem } from "@/db/schema";
+import { fotosItem, historico, itens, salas, setores, usuarios } from "@/db/schema";
+import type { FiltrosItens } from "./filtros-itens";
+
+export type { FiltrosItens };
 
 export async function categoriasUsadas() {
   const linhas = await db
@@ -65,13 +68,6 @@ export async function obterItem(id: string) {
   return { ...item, fotos, historico: eventos };
 }
 
-export type FiltrosItens = {
-  busca?: string;
-  setorId?: string;
-  salaId?: string;
-  estado?: EstadoItem;
-};
-
 export const ITENS_POR_PAGINA = 30;
 
 function condicoes(f: FiltrosItens): SQL | undefined {
@@ -131,4 +127,66 @@ export async function locaisParaFiltro() {
     .from(salas)
     .innerJoin(setores, eq(setores.id, salas.setorId))
     .orderBy(asc(sql`lower(${setores.nome})`), asc(sql`lower(${salas.nome})`));
+}
+
+/** Limite de segurança do relatório (cada linha pode levar uma miniatura). */
+export const MAX_ITENS_RELATORIO = 20000;
+
+/** Todos os itens que batem com os filtros, com o que o relatório precisa. */
+export async function itensParaRelatorio(f: FiltrosItens) {
+  const criador = aliasedTable(usuarios, "criador");
+  const editor = aliasedTable(usuarios, "editor");
+
+  return db
+    .select({
+      id: itens.id,
+      numPatrimonio: itens.numPatrimonio,
+      numSerie: itens.numSerie,
+      descricao: itens.descricao,
+      categoria: itens.categoria,
+      estado: itens.estado,
+      observacao: itens.observacao,
+      setor: setores.nome,
+      sala: salas.nome,
+      criadoPor: criador.nome,
+      criadoEm: itens.criadoEm,
+      atualizadoPor: editor.nome,
+      atualizadoEm: itens.atualizadoEm,
+      totalFotos: sql<number>`(select count(*)::int from ${fotosItem} where ${fotosItem.itemId} = ${itens.id})`,
+      foto: sql<string | null>`(
+        select ${fotosItem.chave} from ${fotosItem}
+        where ${fotosItem.itemId} = ${itens.id}
+        order by ${fotosItem.criadoEm} limit 1
+      )`,
+      miniatura: sql<string | null>`(
+        select ${fotosItem.chaveMiniatura} from ${fotosItem}
+        where ${fotosItem.itemId} = ${itens.id}
+        order by ${fotosItem.criadoEm} limit 1
+      )`,
+    })
+    .from(itens)
+    .innerJoin(salas, eq(salas.id, itens.salaId))
+    .innerJoin(setores, eq(setores.id, salas.setorId))
+    .innerJoin(criador, eq(criador.id, itens.criadoPor))
+    .innerJoin(editor, eq(editor.id, itens.atualizadoPor))
+    .where(condicoes(f))
+    .orderBy(asc(sql`lower(${setores.nome})`), asc(sql`lower(${salas.nome})`), asc(itens.numPatrimonio))
+    .limit(MAX_ITENS_RELATORIO + 1);
+}
+
+/** Nome legível do local filtrado (para o cabeçalho do relatório). */
+export async function nomeDoFiltroDeLocal(f: FiltrosItens) {
+  if (f.salaId) {
+    const [l] = await db
+      .select({ setor: setores.nome, sala: salas.nome })
+      .from(salas)
+      .innerJoin(setores, eq(setores.id, salas.setorId))
+      .where(eq(salas.id, f.salaId));
+    return l ? `${l.setor} / ${l.sala}` : null;
+  }
+  if (f.setorId) {
+    const [s] = await db.select({ nome: setores.nome }).from(setores).where(eq(setores.id, f.setorId));
+    return s ? `${s.nome} (todas as salas)` : null;
+  }
+  return null;
 }

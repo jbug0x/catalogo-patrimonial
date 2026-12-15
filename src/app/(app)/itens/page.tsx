@@ -1,38 +1,22 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { z } from "zod";
 import { Cartao, classesBotao, cx, Input, Select, Selo, Titulo } from "@/components/ui";
 import { exigirUsuario } from "@/lib/auth";
-import {
-  ITENS_POR_PAGINA,
-  listarItens,
-  locaisParaFiltro,
-  type FiltrosItens,
-} from "@/lib/consultas-itens";
+import { ITENS_POR_PAGINA, listarItens, locaisParaFiltro } from "@/lib/consultas-itens";
+import { lerFiltros, queryDosFiltros } from "@/lib/filtros-itens";
 import { ESTADOS } from "@/lib/itens";
+import { ExportarExcel } from "./exportar-excel";
 import { FormFiltros } from "./form-filtros";
 
 export const metadata: Metadata = { title: "Itens" };
 
-const um = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v) ?? "";
-
 export default async function PaginaItens({ searchParams }: PageProps<"/itens">) {
-  await exigirUsuario();
+  const usuario = await exigirUsuario();
   const sp = await searchParams;
 
-  const busca = um(sp.q).trim().slice(0, 100);
-  const local = um(sp.local); // "setor:<id>" ou "sala:<id>"
-  const estado = ESTADOS.find((e) => e.valor === um(sp.estado))?.valor;
-  const pagina = Math.max(1, Math.trunc(Number(um(sp.pagina))) || 1);
-
-  const [tipoLocal, idLocal] = local.split(":");
-  const idValido = z.uuid().safeParse(idLocal).success;
-  const filtros: FiltrosItens = {
-    busca: busca || undefined,
-    estado,
-    setorId: tipoLocal === "setor" && idValido ? idLocal : undefined,
-    salaId: tipoLocal === "sala" && idValido ? idLocal : undefined,
-  };
+  const { filtros, parametros } = lerFiltros(sp);
+  const { q: busca, local, estado } = parametros;
+  const pagina = Math.max(1, Math.trunc(Number(sp.pagina)) || 1);
 
   const [{ linhas, total }, locais] = await Promise.all([listarItens(filtros, pagina), locaisParaFiltro()]);
   const setoresFiltro = [...new Map(locais.map((l) => [l.setorId, l.setor])).entries()];
@@ -40,12 +24,7 @@ export default async function PaginaItens({ searchParams }: PageProps<"/itens">)
   const filtrando = Boolean(busca || local || estado);
 
   const linkPagina = (p: number) => {
-    const q = new URLSearchParams();
-    if (busca) q.set("q", busca);
-    if (local) q.set("local", local);
-    if (estado) q.set("estado", estado);
-    if (p > 1) q.set("pagina", String(p));
-    const s = q.toString();
+    const s = queryDosFiltros(parametros, p > 1 ? { pagina: String(p) } : {});
     return s ? `/itens?${s}` : "/itens";
   };
 
@@ -57,9 +36,12 @@ export default async function PaginaItens({ searchParams }: PageProps<"/itens">)
             Itens
           </Titulo>
         </div>
-        <Link href="/itens/novo" className={classesBotao("primario")}>
-          + Novo item
-        </Link>
+        <div className="flex gap-2">
+          {usuario.perfil === "admin" && <ExportarExcel parametros={parametros} total={total} />}
+          <Link href="/itens/novo" className={classesBotao("primario")}>
+            + Novo
+          </Link>
+        </div>
       </div>
 
       <Cartao className="mb-4">

@@ -23,6 +23,13 @@ App web, pensado para celular, para patrimoniar itens: número de patrimônio, n
 - Listagem com busca (patrimônio, série ou descrição), filtro por setor/sala e por estado, e paginação.
 - As fotos só abrem para quem está logado.
 
+**Fase 3: relatório Excel**
+- Botão **Excel** na listagem de itens (só admin), que exporta com os mesmos filtros da tela.
+- Na hora de baixar, escolha entre **só o link** da foto ou a **miniatura dentro da célula**.
+- Aba **Itens**: todos os campos, setor/sala, quem cadastrou e atualizou (horário de Brasília), links para a foto e para o item, filtro automático no cabeçalho.
+- Aba **Resumo**: filtros usados, total, contagem por estado e por setor/sala.
+- Os links da planilha usam `APP_URL`, se definido; senão, o endereço pelo qual o app foi acessado.
+
 ## Rodar em desenvolvimento
 
 Requisitos: Node 24, pnpm e Docker.
@@ -84,10 +91,13 @@ src/
       conta/            trocar senha
     api/upload/         recebe fotos quando ARMAZENAMENTO=local
     fotos/[arquivo]/    entrega as fotos (só logado)
+    relatorios/itens/   gera o Excel (só admin)
   db/schema.ts          tabelas
   lib/auth.ts           sessão, exigirUsuario(), exigirAdmin()
   lib/armazenamento.ts  R2 ou pasta local
   lib/imagem.ts         redução das fotos no navegador
+  lib/relatorio-excel.ts montagem da planilha
+  lib/filtros-itens.ts  filtros da URL, iguais na listagem e no Excel
   proxy.ts              redireciona para /login sem cookie
 drizzle/                migrações SQL
 scripts/                migrar, criar admin, CORS do R2
@@ -95,6 +105,5 @@ scripts/                migrar, criar admin, CORS do R2
 
 ## Próximas fases
 
-3. Relatório Excel (só link ou miniatura da foto).
 4. PWA e backup automático do banco.
 5. Leitura do código de barras da etiqueta e painel com totais.
