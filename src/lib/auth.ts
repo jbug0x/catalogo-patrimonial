@@ -1,0 +1,93 @@
+import "server-only";
+import { createHash, randomBytes } from "node:crypto";
+import { and, eq, gt } from "drizzle-orm";
+import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
+import { cache } from "react";
+import { db } from "@/db";
+import { sessoes, usuarios, type Perfil } from "@/db/schema";
+
+export const COOKIE_SESSAO = "sessao";
+const DURACAO_SESSAO_MS = 30 * 24 * 60 * 60 * 1000; // 30 dias
+
+export type UsuarioAtual = {
+  id: string;
+  nome: string;
+  login: string;
+  perfil: Perfil;
+};
+
+function hashToken(token: string) {
+  return createHash("sha256").update(token).digest("hex");
+}
+
+function cookieSeguro() {
+  if (process.env.COOKIE_SEGURO) return process.env.COOKIE_SEGURO === "true";
+  return process.env.NODE_ENV === "production";
+}
+
+export async function criarSessao(usuarioId: string) {
+  const token = randomBytes(32).toString("base64url");
+  const expiraEm = new Date(Date.now() + DURACAO_SESSAO_MS);
+  await db.insert(sessoes).values({ id: hashToken(token), usuarioId, expiraEm });
+
+  (await cookies()).set(COOKIE_SESSAO, token, {
+    httpOnly: true,
+    secure: cookieSeguro(),
+    sameSite: "lax",
+    path: "/",
+    expires: expiraEm,
+  });
+}
+
+export async function encerrarSessao() {
+  const jar = await cookies();
+  const token = jar.get(COOKIE_SESSAO)?.value;
+  if (token) await db.delete(sessoes).where(eq(sessoes.id, hashToken(token)));
+  jar.delete(COOKIE_SESSAO);
+}
+
+/** Remove todas as sessões de um usuário (ex.: ao desativar ou trocar a senha). */
+export async function encerrarSessoesDoUsuario(usuarioId: string) {
+  await db.delete(sessoes).where(eq(sessoes.usuarioId, usuarioId));
+}
+
+/** Usuário logado, ou null. Memorizado por requisição. */
+export const obterUsuarioAtual = cache(async (): Promise<UsuarioAtual | null> => {
+  const token = (await cookies()).get(COOKIE_SESSAO)?.value;
+  if (!token) return null;
+
+  const [linha] = await db
+    .select({
+      id: usuarios.id,
+      nome: usuarios.nome,
+      login: usuarios.login,
+      perfil: usuarios.perfil,
+    })
+    .from(sessoes)
+    .innerJoin(usuarios, eq(usuarios.id, sessoes.usuarioId))
+    .where(
+      and(
+        eq(sessoes.id, hashToken(token)),
+        gt(sessoes.expiraEm, new Date()),
+        eq(usuarios.ativo, true),
+      ),
+    )
+    .limit(1);
+
+  return linha ?? null;
+});
+
+/** Use em páginas e Server Actions: garante usuário logado. */
+export async function exigirUsuario(): Promise<UsuarioAtual> {
+  const usuario = await obterUsuarioAtual();
+  if (!usuario) redirect("/login");
+  return usuario;
+}
+
+/** Use em páginas e Server Actions do admin. */
+export async function exigirAdmin(): Promise<UsuarioAtual> {
+  const usuario = await exigirUsuario();
+  if (usuario.perfil !== "admin") redirect("/");
+  return usuario;
+}
