@@ -6,6 +6,7 @@ import { sair } from "../login/actions";
 
 const ICONES = {
   inicio: "M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z",
+  itens: "M21 8 12 3 3 8v8l9 5 9-5zM3 8l9 5 9-5M12 13v8",
   locais: "M12 21s-7-6.2-7-12a7 7 0 0 1 14 0c0 5.8-7 12-7 12zM12 11.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z",
   usuarios:
     "M16 20v-1.5a3.5 3.5 0 0 0-3.5-3.5h-5A3.5 3.5 0 0 0 4 18.5V20M10 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM20 20v-1.5a3.5 3.5 0 0 0-2.5-3.35M15.5 4.15a3.5 3.5 0 0 1 0 6.7",
@@ -17,6 +18,7 @@ export default async function LayoutApp({ children }: LayoutProps<"/">) {
 
   const itens: ItemNav[] = [
     { href: "/", rotulo: "Início", icone: ICONES.inicio },
+    { href: "/itens", rotulo: "Itens", icone: ICONES.itens },
     ...(usuario.perfil === "admin"
       ? [
           { href: "/admin/locais", rotulo: "Locais", icone: ICONES.locais },

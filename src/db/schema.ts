@@ -130,14 +130,18 @@ export const fotosItem = pgTable(
     itemId: uuid("item_id")
       .notNull()
       .references(() => itens.id, { onDelete: "cascade" }),
-    // Chave do objeto no Cloudflare R2.
+    // Chaves do arquivo (R2 ou pasta local): foto (até 1600px) e miniatura (400px).
     chave: text("chave").notNull(),
+    chaveMiniatura: text("chave_miniatura").notNull(),
     criadoPor: uuid("criado_por")
       .notNull()
       .references(() => usuarios.id, { onDelete: "restrict" }),
     criadoEm: criadoEm(),
   },
-  (t) => [index("fotos_item_item_idx").on(t.itemId)],
+  (t) => [
+    index("fotos_item_item_idx").on(t.itemId),
+    uniqueIndex("fotos_item_chave_unica").on(t.chave),
+  ],
 );
 
 export const historico = pgTable(
