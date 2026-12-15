@@ -1,0 +1,55 @@
+# Desenvolvimento: só o banco
+#   docker compose up -d db
+# Produção (banco + migrações + app):
+#   docker compose --profile producao up -d --build
+name: catalogo-patrimonial
+
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-patrimonio}
+      POSTGRES_USER: ${POSTGRES_USER:-patrimonio}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?defina POSTGRES_PASSWORD no .env}
+    volumes:
+      - dados-postgres:/var/lib/postgresql/data
+    # Só acessível pela própria máquina (para o pnpm dev). Não exponha para a internet.
+    ports:
+      - "127.0.0.1:${POSTGRES_PORTA_LOCAL:-5433}:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  # Aplica as migrações e encerra. O app só sobe depois que isto termina bem.
+  migrar:
+    profiles: ["producao"]
+    build:
+      context: .
+      target: ferramentas
+    environment:
+      DATABASE_URL: postgres://${POSTGRES_USER:-patrimonio}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-patrimonio}
+    command: ["pnpm", "db:migrar"]
+    depends_on:
+      db:
+        condition: service_healthy
+
+  app:
+    profiles: ["producao"]
+    build:
+      context: .
+      target: app
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgres://${POSTGRES_USER:-patrimonio}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-patrimonio}
+      COOKIE_SEGURO: ${COOKIE_SEGURO:-true}
+    ports:
+      - "${APP_PORTA:-3000}:3000"
+    depends_on:
+      migrar:
+        condition: service_completed_successfully
+
+volumes:
+  dados-postgres:
