@@ -3,6 +3,7 @@ import { BotaoEnviar, FormAcao } from "@/components/form-acao";
 import { Campo, Cartao, Input, Titulo } from "@/components/ui";
 import { exigirUsuario } from "@/lib/auth";
 import { trocarSenha } from "./actions";
+import { rotuloPerfil } from "@/lib/perfis";
 
 export const metadata: Metadata = { title: "Minha conta" };
 
@@ -11,7 +12,7 @@ export default async function PaginaConta() {
 
   return (
     <>
-      <Titulo descricao={`Login: ${usuario.login} · Perfil: ${usuario.perfil === "admin" ? "Admin" : "Operador"}`}>
+      <Titulo descricao={`Login: ${usuario.login} · Perfil: ${rotuloPerfil(usuario.perfil)}`}>
         Minha conta
       </Titulo>
 

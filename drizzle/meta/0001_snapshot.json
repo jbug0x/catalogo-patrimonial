@@ -1,11 +1,11 @@
 {
-  "id": "0301794d-983c-4b0e-8d58-4390346e567f",
-  "prevId": "02ba6bd4-ed50-4676-a620-de2907d0f91d",
+  "id": "639fb183-15f0-4955-a0e0-7052b01b764b",
+  "prevId": "b974e6aa-0dbb-4e01-ba4e-153e242b55c5",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
-    "public.fotos_item": {
-      "name": "fotos_item",
+    "public.auditoria": {
+      "name": "auditoria",
       "schema": "",
       "columns": {
         "id": {
@@ -15,27 +15,149 @@
           "notNull": true,
           "default": "gen_random_uuid()"
         },
-        "item_id": {
-          "name": "item_id",
+        "usuario_id": {
+          "name": "usuario_id",
           "type": "uuid",
           "primaryKey": false,
-          "notNull": true
+          "notNull": false
         },
-        "chave": {
-          "name": "chave",
+        "entidade": {
+          "name": "entidade",
           "type": "text",
           "primaryKey": false,
           "notNull": true
         },
-        "chave_miniatura": {
-          "name": "chave_miniatura",
+        "entidade_id": {
+          "name": "entidade_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "acao": {
+          "name": "acao",
           "type": "text",
           "primaryKey": false,
           "notNull": true
         },
-        "criado_por": {
-          "name": "criado_por",
+        "antes": {
+          "name": "antes",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "depois": {
+          "name": "depois",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "ip": {
+          "name": "ip",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "criado_em": {
+          "name": "criado_em",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "auditoria_entidade_idx": {
+          "name": "auditoria_entidade_idx",
+          "columns": [
+            {
+              "expression": "entidade",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "entidade_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        },
+        "auditoria_criado_em_idx": {
+          "name": "auditoria_criado_em_idx",
+          "columns": [
+            {
+              "expression": "criado_em",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        }
+      },
+      "foreignKeys": {
+        "auditoria_usuario_id_usuarios_id_fk": {
+          "name": "auditoria_usuario_id_usuarios_id_fk",
+          "tableFrom": "auditoria",
+          "columnsFrom": [
+            "usuario_id"
+          ],
+          "tableTo": "usuarios",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "set null"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.bem_numeros": {
+      "name": "bem_numeros",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
           "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "bem_id": {
+          "name": "bem_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "numero": {
+          "name": "numero",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "tipo": {
+          "name": "tipo",
+          "type": "tipo_numero",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "formato": {
+          "name": "formato",
+          "type": "formato_numero",
+          "typeSchema": "public",
           "primaryKey": false,
           "notNull": true
         },
@@ -48,158 +170,72 @@
         }
       },
       "indexes": {
-        "fotos_item_item_idx": {
-          "name": "fotos_item_item_idx",
+        "bem_numeros_numero_idx": {
+          "name": "bem_numeros_numero_idx",
           "columns": [
             {
-              "expression": "item_id",
+              "expression": "numero",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
             }
           ],
           "isUnique": false,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         },
-        "fotos_item_chave_unica": {
-          "name": "fotos_item_chave_unica",
+        "bem_numeros_bem_numero_unico": {
+          "name": "bem_numeros_bem_numero_unico",
           "columns": [
             {
-              "expression": "chave",
+              "expression": "bem_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "numero",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
             }
           ],
           "isUnique": true,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "fotos_item_item_id_itens_id_fk": {
-          "name": "fotos_item_item_id_itens_id_fk",
-          "tableFrom": "fotos_item",
-          "tableTo": "itens",
-          "columnsFrom": [
-            "item_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "concurrently": false
         },
-        "fotos_item_criado_por_usuarios_id_fk": {
-          "name": "fotos_item_criado_por_usuarios_id_fk",
-          "tableFrom": "fotos_item",
-          "tableTo": "usuarios",
-          "columnsFrom": [
-            "criado_por"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.historico": {
-      "name": "historico",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "item_id": {
-          "name": "item_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "usuario_id": {
-          "name": "usuario_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "acao": {
-          "name": "acao",
-          "type": "acao_historico",
-          "typeSchema": "public",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "detalhes": {
-          "name": "detalhes",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "criado_em": {
-          "name": "criado_em",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "historico_item_idx": {
-          "name": "historico_item_idx",
+        "bem_numeros_um_principal": {
+          "name": "bem_numeros_um_principal",
           "columns": [
             {
-              "expression": "item_id",
+              "expression": "bem_id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
             }
           ],
-          "isUnique": false,
-          "concurrently": false,
+          "isUnique": true,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "where": "\"bem_numeros\".\"tipo\" = 'principal'",
+          "concurrently": false
         }
       },
       "foreignKeys": {
-        "historico_item_id_itens_id_fk": {
-          "name": "historico_item_id_itens_id_fk",
-          "tableFrom": "historico",
-          "tableTo": "itens",
+        "bem_numeros_bem_id_bens_id_fk": {
+          "name": "bem_numeros_bem_id_bens_id_fk",
+          "tableFrom": "bem_numeros",
           "columnsFrom": [
-            "item_id"
+            "bem_id"
           ],
+          "tableTo": "bens",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "historico_usuario_id_usuarios_id_fk": {
-          "name": "historico_usuario_id_usuarios_id_fk",
-          "tableFrom": "historico",
-          "tableTo": "usuarios",
-          "columnsFrom": [
-            "usuario_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {},
@@ -208,8 +244,8 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.itens": {
-      "name": "itens",
+    "public.bens": {
+      "name": "bens",
       "schema": "",
       "columns": {
         "id": {
@@ -219,17 +255,12 @@
           "notNull": true,
           "default": "gen_random_uuid()"
         },
-        "num_patrimonio": {
-          "name": "num_patrimonio",
+        "codigo": {
+          "name": "codigo",
           "type": "text",
           "primaryKey": false,
-          "notNull": true
-        },
-        "num_serie": {
-          "name": "num_serie",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
+          "notNull": true,
+          "default": "'BEM-' || lpad(nextval('bens_codigo_seq')::text, 6, '0')"
         },
         "descricao": {
           "name": "descricao",
@@ -237,18 +268,64 @@
           "primaryKey": false,
           "notNull": true
         },
-        "categoria": {
-          "name": "categoria",
+        "categoria_id": {
+          "name": "categoria_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "marca": {
+          "name": "marca",
           "type": "text",
           "primaryKey": false,
           "notNull": false
         },
-        "estado": {
-          "name": "estado",
-          "type": "estado_item",
+        "modelo": {
+          "name": "modelo",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "num_serie": {
+          "name": "num_serie",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "origem": {
+          "name": "origem",
+          "type": "origem_bem",
           "typeSchema": "public",
           "primaryKey": false,
-          "notNull": true
+          "notNull": true,
+          "default": "'procon'"
+        },
+        "conservacao": {
+          "name": "conservacao",
+          "type": "conservacao",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "status": {
+          "name": "status",
+          "type": "status_bem",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'ativo'"
+        },
+        "local_id": {
+          "name": "local_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "setor_id": {
+          "name": "setor_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
         },
         "observacao": {
           "name": "observacao",
@@ -256,23 +333,23 @@
           "primaryKey": false,
           "notNull": false
         },
-        "sala_id": {
-          "name": "sala_id",
+        "importacao_id": {
+          "name": "importacao_id",
           "type": "uuid",
           "primaryKey": false,
-          "notNull": true
+          "notNull": false
         },
         "criado_por": {
           "name": "criado_por",
           "type": "uuid",
           "primaryKey": false,
-          "notNull": true
+          "notNull": false
         },
         "atualizado_por": {
           "name": "atualizado_por",
           "type": "uuid",
           "primaryKey": false,
-          "notNull": true
+          "notNull": false
         },
         "criado_em": {
           "name": "criado_em",
@@ -290,91 +367,145 @@
         }
       },
       "indexes": {
-        "itens_num_patrimonio_unico": {
-          "name": "itens_num_patrimonio_unico",
+        "bens_codigo_unico": {
+          "name": "bens_codigo_unico",
           "columns": [
             {
-              "expression": "num_patrimonio",
+              "expression": "codigo",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
             }
           ],
           "isUnique": true,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         },
-        "itens_sala_idx": {
-          "name": "itens_sala_idx",
+        "bens_local_idx": {
+          "name": "bens_local_idx",
           "columns": [
             {
-              "expression": "sala_id",
+              "expression": "local_id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
             }
           ],
           "isUnique": false,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         },
-        "itens_num_serie_idx": {
-          "name": "itens_num_serie_idx",
+        "bens_setor_idx": {
+          "name": "bens_setor_idx",
           "columns": [
             {
-              "expression": "num_serie",
+              "expression": "setor_id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
             }
           ],
           "isUnique": false,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
+        },
+        "bens_categoria_idx": {
+          "name": "bens_categoria_idx",
+          "columns": [
+            {
+              "expression": "categoria_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
         }
       },
       "foreignKeys": {
-        "itens_sala_id_salas_id_fk": {
-          "name": "itens_sala_id_salas_id_fk",
-          "tableFrom": "itens",
-          "tableTo": "salas",
+        "bens_categoria_id_categorias_id_fk": {
+          "name": "bens_categoria_id_categorias_id_fk",
+          "tableFrom": "bens",
           "columnsFrom": [
-            "sala_id"
+            "categoria_id"
           ],
+          "tableTo": "categorias",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "restrict"
         },
-        "itens_criado_por_usuarios_id_fk": {
-          "name": "itens_criado_por_usuarios_id_fk",
-          "tableFrom": "itens",
-          "tableTo": "usuarios",
+        "bens_local_id_locais_id_fk": {
+          "name": "bens_local_id_locais_id_fk",
+          "tableFrom": "bens",
+          "columnsFrom": [
+            "local_id"
+          ],
+          "tableTo": "locais",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        },
+        "bens_setor_id_setores_id_fk": {
+          "name": "bens_setor_id_setores_id_fk",
+          "tableFrom": "bens",
+          "columnsFrom": [
+            "setor_id"
+          ],
+          "tableTo": "setores",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        },
+        "bens_importacao_id_importacoes_id_fk": {
+          "name": "bens_importacao_id_importacoes_id_fk",
+          "tableFrom": "bens",
+          "columnsFrom": [
+            "importacao_id"
+          ],
+          "tableTo": "importacoes",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "set null"
+        },
+        "bens_criado_por_usuarios_id_fk": {
+          "name": "bens_criado_por_usuarios_id_fk",
+          "tableFrom": "bens",
           "columnsFrom": [
             "criado_por"
           ],
+          "tableTo": "usuarios",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "set null"
         },
-        "itens_atualizado_por_usuarios_id_fk": {
-          "name": "itens_atualizado_por_usuarios_id_fk",
-          "tableFrom": "itens",
-          "tableTo": "usuarios",
+        "bens_atualizado_por_usuarios_id_fk": {
+          "name": "bens_atualizado_por_usuarios_id_fk",
+          "tableFrom": "bens",
           "columnsFrom": [
             "atualizado_por"
           ],
+          "tableTo": "usuarios",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "set null"
         }
       },
       "compositePrimaryKeys": {},
@@ -383,8 +514,8 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.salas": {
-      "name": "salas",
+    "public.categorias": {
+      "name": "categorias",
       "schema": "",
       "columns": {
         "id": {
@@ -393,12 +524,6 @@
           "primaryKey": true,
           "notNull": true,
           "default": "gen_random_uuid()"
-        },
-        "setor_id": {
-          "name": "setor_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
         },
         "nome": {
           "name": "nome",
@@ -422,41 +547,708 @@
         }
       },
       "indexes": {
-        "salas_nome_unico_no_setor": {
-          "name": "salas_nome_unico_no_setor",
+        "categorias_nome_unico": {
+          "name": "categorias_nome_unico",
           "columns": [
             {
-              "expression": "setor_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
               "expression": "lower(\"nome\")",
-              "asc": true,
               "isExpression": true,
+              "asc": true,
               "nulls": "last"
             }
           ],
           "isUnique": true,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.computador_monitores": {
+      "name": "computador_monitores",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "computador_id": {
+          "name": "computador_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "monitor_id": {
+          "name": "monitor_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "valor_original": {
+          "name": "valor_original",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "criado_em": {
+          "name": "criado_em",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "computador_monitores_computador_idx": {
+          "name": "computador_monitores_computador_idx",
+          "columns": [
+            {
+              "expression": "computador_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        },
+        "computador_monitores_monitor_idx": {
+          "name": "computador_monitores_monitor_idx",
+          "columns": [
+            {
+              "expression": "monitor_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
         }
       },
       "foreignKeys": {
-        "salas_setor_id_setores_id_fk": {
-          "name": "salas_setor_id_setores_id_fk",
-          "tableFrom": "salas",
-          "tableTo": "setores",
+        "computador_monitores_computador_id_computadores_bem_id_fk": {
+          "name": "computador_monitores_computador_id_computadores_bem_id_fk",
+          "tableFrom": "computador_monitores",
           "columnsFrom": [
-            "setor_id"
+            "computador_id"
           ],
+          "tableTo": "computadores",
+          "columnsTo": [
+            "bem_id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
+        },
+        "computador_monitores_monitor_id_bens_id_fk": {
+          "name": "computador_monitores_monitor_id_bens_id_fk",
+          "tableFrom": "computador_monitores",
+          "columnsFrom": [
+            "monitor_id"
+          ],
+          "tableTo": "bens",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "set null"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.computadores": {
+      "name": "computadores",
+      "schema": "",
+      "columns": {
+        "bem_id": {
+          "name": "bem_id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "nome_rede": {
+          "name": "nome_rede",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "licenca": {
+          "name": "licenca",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "guiche": {
+          "name": "guiche",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "computadores_nome_rede_idx": {
+          "name": "computadores_nome_rede_idx",
+          "columns": [
+            {
+              "expression": "nome_rede",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        }
+      },
+      "foreignKeys": {
+        "computadores_bem_id_bens_id_fk": {
+          "name": "computadores_bem_id_bens_id_fk",
+          "tableFrom": "computadores",
+          "columnsFrom": [
+            "bem_id"
+          ],
+          "tableTo": "bens",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.fotos_bem": {
+      "name": "fotos_bem",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "bem_id": {
+          "name": "bem_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "chave": {
+          "name": "chave",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "chave_miniatura": {
+          "name": "chave_miniatura",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "criado_por": {
+          "name": "criado_por",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "criado_em": {
+          "name": "criado_em",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "fotos_bem_bem_idx": {
+          "name": "fotos_bem_bem_idx",
+          "columns": [
+            {
+              "expression": "bem_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        },
+        "fotos_bem_chave_unica": {
+          "name": "fotos_bem_chave_unica",
+          "columns": [
+            {
+              "expression": "chave",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        }
+      },
+      "foreignKeys": {
+        "fotos_bem_bem_id_bens_id_fk": {
+          "name": "fotos_bem_bem_id_bens_id_fk",
+          "tableFrom": "fotos_bem",
+          "columnsFrom": [
+            "bem_id"
+          ],
+          "tableTo": "bens",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
+        },
+        "fotos_bem_criado_por_usuarios_id_fk": {
+          "name": "fotos_bem_criado_por_usuarios_id_fk",
+          "tableFrom": "fotos_bem",
+          "columnsFrom": [
+            "criado_por"
+          ],
+          "tableTo": "usuarios",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "set null"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.importacao_linhas": {
+      "name": "importacao_linhas",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "importacao_id": {
+          "name": "importacao_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "aba": {
+          "name": "aba",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "linha": {
+          "name": "linha",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "dados": {
+          "name": "dados",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "observacoes": {
+          "name": "observacoes",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'[]'::jsonb"
+        },
+        "bem_id": {
+          "name": "bem_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "importacao_linhas_importacao_idx": {
+          "name": "importacao_linhas_importacao_idx",
+          "columns": [
+            {
+              "expression": "importacao_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        },
+        "importacao_linhas_bem_idx": {
+          "name": "importacao_linhas_bem_idx",
+          "columns": [
+            {
+              "expression": "bem_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        }
+      },
+      "foreignKeys": {
+        "importacao_linhas_importacao_id_importacoes_id_fk": {
+          "name": "importacao_linhas_importacao_id_importacoes_id_fk",
+          "tableFrom": "importacao_linhas",
+          "columnsFrom": [
+            "importacao_id"
+          ],
+          "tableTo": "importacoes",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
+        },
+        "importacao_linhas_bem_id_bens_id_fk": {
+          "name": "importacao_linhas_bem_id_bens_id_fk",
+          "tableFrom": "importacao_linhas",
+          "columnsFrom": [
+            "bem_id"
+          ],
+          "tableTo": "bens",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "set null"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.importacoes": {
+      "name": "importacoes",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "nome_arquivo": {
+          "name": "nome_arquivo",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "hash_arquivo": {
+          "name": "hash_arquivo",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "usuario_id": {
+          "name": "usuario_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "resumo": {
+          "name": "resumo",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "criado_em": {
+          "name": "criado_em",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "importacoes_usuario_id_usuarios_id_fk": {
+          "name": "importacoes_usuario_id_usuarios_id_fk",
+          "tableFrom": "importacoes",
+          "columnsFrom": [
+            "usuario_id"
+          ],
+          "tableTo": "usuarios",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "set null"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "importacoes_hash_arquivo_unique": {
+          "name": "importacoes_hash_arquivo_unique",
+          "columns": [
+            "hash_arquivo"
+          ],
+          "nullsNotDistinct": false
+        }
+      },
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.locais": {
+      "name": "locais",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "nome": {
+          "name": "nome",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "ativo": {
+          "name": "ativo",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": true
+        },
+        "criado_em": {
+          "name": "criado_em",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "locais_nome_unico": {
+          "name": "locais_nome_unico",
+          "columns": [
+            {
+              "expression": "lower(\"nome\")",
+              "isExpression": true,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.movimentacoes": {
+      "name": "movimentacoes",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "bem_id": {
+          "name": "bem_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "usuario_id": {
+          "name": "usuario_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "de_local_id": {
+          "name": "de_local_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "para_local_id": {
+          "name": "para_local_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "de_setor_id": {
+          "name": "de_setor_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "para_setor_id": {
+          "name": "para_setor_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "motivo": {
+          "name": "motivo",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "criado_em": {
+          "name": "criado_em",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "movimentacoes_bem_idx": {
+          "name": "movimentacoes_bem_idx",
+          "columns": [
+            {
+              "expression": "bem_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        }
+      },
+      "foreignKeys": {
+        "movimentacoes_bem_id_bens_id_fk": {
+          "name": "movimentacoes_bem_id_bens_id_fk",
+          "tableFrom": "movimentacoes",
+          "columnsFrom": [
+            "bem_id"
+          ],
+          "tableTo": "bens",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
+        },
+        "movimentacoes_usuario_id_usuarios_id_fk": {
+          "name": "movimentacoes_usuario_id_usuarios_id_fk",
+          "tableFrom": "movimentacoes",
+          "columnsFrom": [
+            "usuario_id"
+          ],
+          "tableTo": "usuarios",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "set null"
+        },
+        "movimentacoes_de_local_id_locais_id_fk": {
+          "name": "movimentacoes_de_local_id_locais_id_fk",
+          "tableFrom": "movimentacoes",
+          "columnsFrom": [
+            "de_local_id"
+          ],
+          "tableTo": "locais",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        },
+        "movimentacoes_para_local_id_locais_id_fk": {
+          "name": "movimentacoes_para_local_id_locais_id_fk",
+          "tableFrom": "movimentacoes",
+          "columnsFrom": [
+            "para_local_id"
+          ],
+          "tableTo": "locais",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        },
+        "movimentacoes_de_setor_id_setores_id_fk": {
+          "name": "movimentacoes_de_setor_id_setores_id_fk",
+          "tableFrom": "movimentacoes",
+          "columnsFrom": [
+            "de_setor_id"
+          ],
+          "tableTo": "setores",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        },
+        "movimentacoes_para_setor_id_setores_id_fk": {
+          "name": "movimentacoes_para_setor_id_setores_id_fk",
+          "tableFrom": "movimentacoes",
+          "columnsFrom": [
+            "para_setor_id"
+          ],
+          "tableTo": "setores",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
         }
       },
       "compositePrimaryKeys": {},
@@ -507,24 +1299,24 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         }
       },
       "foreignKeys": {
         "sessoes_usuario_id_usuarios_id_fk": {
           "name": "sessoes_usuario_id_usuarios_id_fk",
           "tableFrom": "sessoes",
-          "tableTo": "usuarios",
           "columnsFrom": [
             "usuario_id"
           ],
+          "tableTo": "usuarios",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {},
@@ -571,15 +1363,15 @@
           "columns": [
             {
               "expression": "lower(\"nome\")",
-              "asc": true,
               "isExpression": true,
+              "asc": true,
               "nulls": "last"
             }
           ],
           "isUnique": true,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         }
       },
       "foreignKeys": {},
@@ -624,7 +1416,7 @@
           "typeSchema": "public",
           "primaryKey": false,
           "notNull": true,
-          "default": "'operador'"
+          "default": "'tecnico'"
         },
         "ativo": {
           "name": "ativo",
@@ -660,9 +1452,9 @@
             }
           ],
           "isUnique": true,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         }
       },
       "foreignKeys": {},
@@ -674,42 +1466,82 @@
     }
   },
   "enums": {
-    "public.acao_historico": {
-      "name": "acao_historico",
+    "public.conservacao": {
+      "name": "conservacao",
       "schema": "public",
       "values": [
-        "criado",
-        "editado",
-        "movido",
-        "foto_adicionada",
-        "foto_removida"
-      ]
-    },
-    "public.estado_item": {
-      "name": "estado_item",
-      "schema": "public",
-      "values": [
-        "novo",
+        "otimo",
         "bom",
         "regular",
         "ruim",
         "inservivel"
       ]
     },
+    "public.formato_numero": {
+      "name": "formato_numero",
+      "schema": "public",
+      "values": [
+        "padrao",
+        "sufixo_s",
+        "antigo",
+        "sebrae",
+        "fora_padrao"
+      ]
+    },
+    "public.origem_bem": {
+      "name": "origem_bem",
+      "schema": "public",
+      "values": [
+        "procon",
+        "sebrae",
+        "outro"
+      ]
+    },
     "public.perfil": {
       "name": "perfil",
       "schema": "public",
       "values": [
-        "admin",
-        "operador"
+        "administrador",
+        "tecnico",
+        "consulta"
+      ]
+    },
+    "public.status_bem": {
+      "name": "status_bem",
+      "schema": "public",
+      "values": [
+        "ativo",
+        "em_manutencao",
+        "emprestado",
+        "para_baixa",
+        "baixado"
+      ]
+    },
+    "public.tipo_numero": {
+      "name": "tipo_numero",
+      "schema": "public",
+      "values": [
+        "principal",
+        "secundario"
       ]
     }
   },
   "schemas": {},
-  "sequences": {},
+  "views": {},
+  "sequences": {
+    "public.bens_codigo_seq": {
+      "name": "bens_codigo_seq",
+      "increment": "1",
+      "minValue": "1",
+      "maxValue": "9223372036854775807",
+      "startWith": "1",
+      "cache": "1",
+      "cycle": false,
+      "schema": "public"
+    }
+  },
   "roles": {},
   "policies": {},
-  "views": {},
   "_meta": {
     "columns": {},
     "schemas": {},

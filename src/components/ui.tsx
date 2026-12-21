@@ -81,17 +81,22 @@ export function Selo({
   cor = "cinza",
 }: {
   children: ReactNode;
-  cor?: "cinza" | "verde" | "azul" | "vermelho";
+  cor?: "cinza" | "verde" | "azul" | "vermelho" | "amarelo";
 }) {
   const cores = {
     cinza: "bg-slate-100 text-slate-700",
     verde: "bg-emerald-50 text-emerald-700",
     azul: "bg-blue-50 text-blue-700",
     vermelho: "bg-red-50 text-red-700",
+    amarelo: "bg-amber-50 text-amber-800",
   };
   return (
     <span className={cx("inline-flex rounded-full px-2 py-0.5 text-xs font-medium", cores[cor])}>
       {children}
     </span>
   );
+}
+
+export function Textarea({ className, ...props }: ComponentProps<"textarea">) {
+  return <textarea className={cx(baseCampo, className)} {...props} />;
 }

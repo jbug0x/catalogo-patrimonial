@@ -1,0 +1,99 @@
+import { count, eq } from "drizzle-orm";
+import type { Metadata } from "next";
+import Link from "next/link";
+import { BotaoEnviar, FormAcao } from "@/components/form-acao";
+import { Cartao, cx, Input, Selo, Titulo } from "@/components/ui";
+import { db } from "@/db";
+import { bens, categorias, locais, setores } from "@/db/schema";
+import { exigirAdmin } from "@/lib/auth";
+import { alternarCadastro, criarCadastro, renomearCadastro } from "./actions";
+import { ehTipoCadastro, TIPOS_CADASTRO, type TipoCadastro } from "./tipos";
+
+export const metadata: Metadata = { title: "Cadastros" };
+
+const COLUNA_DO_BEM = { setores: bens.setorId, locais: bens.localId, categorias: bens.categoriaId };
+const FILTRO_DA_LISTA = { setores: "setor", locais: "local", categorias: "categoria" };
+
+export default async function PaginaCadastros({ searchParams }: PageProps<"/admin/cadastros">) {
+  await exigirAdmin();
+  const { tipo: t } = await searchParams;
+  const tipo: TipoCadastro = ehTipoCadastro(t) ? t : "locais";
+  const tabela = { setores, locais, categorias }[tipo];
+  const info = TIPOS_CADASTRO[tipo];
+
+  const linhas = (
+    await db
+      .select({ id: tabela.id, nome: tabela.nome, ativo: tabela.ativo, totalBens: count(bens.id) })
+      .from(tabela)
+      .leftJoin(bens, eq(COLUNA_DO_BEM[tipo], tabela.id))
+      .groupBy(tabela.id)
+  ).sort((a, b) => Number(b.ativo) - Number(a.ativo) || a.nome.localeCompare(b.nome, "pt-BR", { numeric: true }));
+
+  return (
+    <>
+      <Link href="/admin" className="mb-3 inline-block text-sm text-blue-700">
+        ‹ Administração
+      </Link>
+      <Titulo descricao={info.dica}>Cadastros</Titulo>
+
+      <nav className="mb-4 flex gap-1 rounded-lg bg-slate-100 p-1 text-sm font-medium" aria-label="Tipo de cadastro">
+        {(Object.keys(TIPOS_CADASTRO) as TipoCadastro[]).map((k) => (
+          <Link
+            key={k}
+            href={`/admin/cadastros?tipo=${k}`}
+            className={cx("flex-1 rounded-md px-3 py-1.5 text-center", k === tipo ? "bg-white text-slate-900 shadow-sm" : "text-slate-600")}
+          >
+            {TIPOS_CADASTRO[k].titulo}
+          </Link>
+        ))}
+      </nav>
+
+      <Cartao className="mb-4">
+        <FormAcao action={criarCadastro.bind(null, tipo)} limparAoConcluir>
+          <label htmlFor="novo" className="mb-1.5 block text-sm font-medium text-slate-700">
+            Novo {info.singular}
+          </label>
+          <div className="flex gap-2">
+            <Input id="novo" name="nome" placeholder={info.exemplo} maxLength={80} required />
+            <BotaoEnviar className="shrink-0">Adicionar</BotaoEnviar>
+          </div>
+        </FormAcao>
+      </Cartao>
+
+      <Cartao className="p-0 sm:p-0">
+        <ul className="divide-y divide-slate-100">
+          {linhas.length === 0 && <li className="px-4 py-6 text-center text-sm text-slate-500">Nada cadastrado ainda.</li>}
+          {linhas.map((l) => (
+            <li key={l.id} className="px-4 py-2.5">
+              <details>
+                <summary className="flex cursor-pointer list-none items-center gap-2 select-none">
+                  <span className={l.ativo ? "text-slate-900" : "text-slate-500 line-through"}>{l.nome}</span>
+                  {!l.ativo && <Selo cor="vermelho">Inativo</Selo>}
+                  <Link href={`/bens?${FILTRO_DA_LISTA[tipo]}=${l.id}`} className="ml-auto text-xs text-slate-500 hover:underline">
+                    {l.totalBens} {l.totalBens === 1 ? "bem" : "bens"}
+                  </Link>
+                  <span className="text-sm text-blue-700">Editar</span>
+                </summary>
+                <div className="mt-3 flex flex-col gap-3 pb-1 sm:flex-row sm:items-start">
+                  <FormAcao action={renomearCadastro.bind(null, tipo, l.id)} className="flex-1">
+                    <div className="flex gap-2">
+                      <Input name="nome" defaultValue={l.nome} maxLength={80} required aria-label="Nome" />
+                      <BotaoEnviar variante="secundario" pequeno className="shrink-0">
+                        Renomear
+                      </BotaoEnviar>
+                    </div>
+                  </FormAcao>
+                  <FormAcao action={alternarCadastro.bind(null, tipo, l.id)}>
+                    <BotaoEnviar variante={l.ativo ? "perigo" : "secundario"} pequeno className="w-full">
+                      {l.ativo ? "Desativar" : "Reativar"}
+                    </BotaoEnviar>
+                  </FormAcao>
+                </div>
+              </details>
+            </li>
+          ))}
+        </ul>
+      </Cartao>
+    </>
+  );
+}

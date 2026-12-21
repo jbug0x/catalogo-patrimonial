@@ -2,8 +2,10 @@ import { sql } from "drizzle-orm";
 import {
   boolean,
   index,
+  integer,
   jsonb,
   pgEnum,
+  pgSequence,
   pgTable,
   text,
   timestamp,
@@ -11,31 +13,40 @@ import {
   uuid,
 } from "drizzle-orm/pg-core";
 
-export const perfilEnum = pgEnum("perfil", ["admin", "operador"]);
+// ---------------------------------------------------------------- enums
 
-export const estadoItemEnum = pgEnum("estado_item", [
-  "novo",
-  "bom",
-  "regular",
-  "ruim",
-  "inservivel",
+export const perfilEnum = pgEnum("perfil", ["administrador", "tecnico", "consulta"]);
+
+export const origemBemEnum = pgEnum("origem_bem", ["procon", "sebrae", "outro"]);
+
+export const conservacaoEnum = pgEnum("conservacao", ["otimo", "bom", "regular", "ruim", "inservivel"]);
+
+export const statusBemEnum = pgEnum("status_bem", [
+  "ativo",
+  "em_manutencao",
+  "emprestado",
+  "para_baixa",
+  "baixado",
 ]);
 
-export const acaoHistoricoEnum = pgEnum("acao_historico", [
-  "criado",
-  "editado",
-  "movido",
-  "foto_adicionada",
-  "foto_removida",
+export const tipoNumeroEnum = pgEnum("tipo_numero", ["principal", "secundario"]);
+
+export const formatoNumeroEnum = pgEnum("formato_numero", [
+  "padrao", // 77 + 12 dígitos
+  "sufixo_s", // 009903/S
+  "antigo", // 5 a 7 dígitos: 09904, 009902, 9900001
+  "sebrae", // 4 dígitos, só em bens de origem Sebrae
+  "fora_padrao",
 ]);
 
-const criadoEm = () =>
-  timestamp("criado_em", { withTimezone: true }).notNull().defaultNow();
+const criadoEm = () => timestamp("criado_em", { withTimezone: true }).notNull().defaultNow();
 const atualizadoEm = () =>
   timestamp("atualizado_em", { withTimezone: true })
     .notNull()
     .defaultNow()
     .$onUpdate(() => new Date());
+
+// ---------------------------------------------------------------- acesso
 
 export const usuarios = pgTable(
   "usuarios",
@@ -45,7 +56,7 @@ export const usuarios = pgTable(
     // Sempre gravado em minúsculas.
     login: text("login").notNull(),
     senhaHash: text("senha_hash").notNull(),
-    perfil: perfilEnum("perfil").notNull().default("operador"),
+    perfil: perfilEnum("perfil").notNull().default("tecnico"),
     ativo: boolean("ativo").notNull().default(true),
     criadoEm: criadoEm(),
     atualizadoEm: atualizadoEm(),
@@ -67,6 +78,9 @@ export const sessoes = pgTable(
   (t) => [index("sessoes_usuario_idx").on(t.usuarioId)],
 );
 
+// ---------------------------------------------------------------- cadastros de apoio
+
+/** Unidade da organização responsável pelo bem (ADMINISTRATIVO, JURÍDICO, GEAP…). */
 export const setores = pgTable(
   "setores",
   {
@@ -78,90 +92,222 @@ export const setores = pgTable(
   (t) => [uniqueIndex("setores_nome_unico").on(sql`lower(${t.nome})`)],
 );
 
-export const salas = pgTable(
-  "salas",
+/** Lugar físico onde o bem está (Sala GTI, NUINF, Térreo, 5º andar…). */
+export const locais = pgTable(
+  "locais",
   {
     id: uuid("id").primaryKey().defaultRandom(),
-    setorId: uuid("setor_id")
-      .notNull()
-      .references(() => setores.id, { onDelete: "restrict" }),
     nome: text("nome").notNull(),
     ativo: boolean("ativo").notNull().default(true),
     criadoEm: criadoEm(),
   },
-  (t) => [
-    uniqueIndex("salas_nome_unico_no_setor").on(t.setorId, sql`lower(${t.nome})`),
-  ],
+  (t) => [uniqueIndex("locais_nome_unico").on(sql`lower(${t.nome})`)],
 );
 
-export const itens = pgTable(
-  "itens",
+export const categorias = pgTable(
+  "categorias",
   {
     id: uuid("id").primaryKey().defaultRandom(),
-    numPatrimonio: text("num_patrimonio").notNull(),
-    numSerie: text("num_serie"),
+    nome: text("nome").notNull(),
+    ativo: boolean("ativo").notNull().default(true),
+    criadoEm: criadoEm(),
+  },
+  (t) => [uniqueIndex("categorias_nome_unico").on(sql`lower(${t.nome})`)],
+);
+
+// ---------------------------------------------------------------- importação
+
+export const importacoes = pgTable("importacoes", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  nomeArquivo: text("nome_arquivo").notNull(),
+  // SHA-256 do arquivo: impede importar o mesmo arquivo duas vezes.
+  hashArquivo: text("hash_arquivo").notNull().unique(),
+  usuarioId: uuid("usuario_id").references(() => usuarios.id, { onDelete: "set null" }),
+  // Contagens por aba e totais, para o relatório.
+  resumo: jsonb("resumo").notNull(),
+  criadoEm: criadoEm(),
+});
+
+// ---------------------------------------------------------------- bens
+
+export const sequenciaCodigoBem = pgSequence("bens_codigo_seq", { startWith: 1 });
+
+export const bens = pgTable(
+  "bens",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    // Identificador interno (vai na etiqueta QR). Também identifica os bens SEM PATRIMÔNIO.
+    codigo: text("codigo")
+      .notNull()
+      .default(sql`'BEM-' || lpad(nextval('bens_codigo_seq')::text, 6, '0')`),
     descricao: text("descricao").notNull(),
-    categoria: text("categoria"),
-    estado: estadoItemEnum("estado").notNull(),
+    categoriaId: uuid("categoria_id").references(() => categorias.id, { onDelete: "restrict" }),
+    marca: text("marca"),
+    modelo: text("modelo"),
+    numSerie: text("num_serie"),
+    origem: origemBemEnum("origem").notNull().default("procon"),
+    conservacao: conservacaoEnum("conservacao"),
+    status: statusBemEnum("status").notNull().default("ativo"),
+    localId: uuid("local_id").references(() => locais.id, { onDelete: "restrict" }),
+    setorId: uuid("setor_id").references(() => setores.id, { onDelete: "restrict" }),
     observacao: text("observacao"),
-    salaId: uuid("sala_id")
-      .notNull()
-      .references(() => salas.id, { onDelete: "restrict" }),
-    criadoPor: uuid("criado_por")
-      .notNull()
-      .references(() => usuarios.id, { onDelete: "restrict" }),
-    atualizadoPor: uuid("atualizado_por")
-      .notNull()
-      .references(() => usuarios.id, { onDelete: "restrict" }),
+    importacaoId: uuid("importacao_id").references(() => importacoes.id, { onDelete: "set null" }),
+    criadoPor: uuid("criado_por").references(() => usuarios.id, { onDelete: "set null" }),
+    atualizadoPor: uuid("atualizado_por").references(() => usuarios.id, { onDelete: "set null" }),
     criadoEm: criadoEm(),
     atualizadoEm: atualizadoEm(),
   },
   (t) => [
-    uniqueIndex("itens_num_patrimonio_unico").on(t.numPatrimonio),
-    index("itens_sala_idx").on(t.salaId),
-    index("itens_num_serie_idx").on(t.numSerie),
+    uniqueIndex("bens_codigo_unico").on(t.codigo),
+    index("bens_local_idx").on(t.localId),
+    index("bens_setor_idx").on(t.setorId),
+    index("bens_categoria_idx").on(t.categoriaId),
   ],
 );
 
-export const fotosItem = pgTable(
-  "fotos_item",
+/**
+ * Números de patrimônio do bem, SEMPRE em texto. Um bem pode ter um principal e vários
+ * secundários (números antigos). Não há índice único em `numero`: números repetidos na
+ * planilha precisam entrar para aparecer nas pendências.
+ */
+export const bemNumeros = pgTable(
+  "bem_numeros",
   {
     id: uuid("id").primaryKey().defaultRandom(),
-    itemId: uuid("item_id")
+    bemId: uuid("bem_id")
       .notNull()
-      .references(() => itens.id, { onDelete: "cascade" }),
-    // Chaves do arquivo (R2 ou pasta local): foto (até 1600px) e miniatura (400px).
-    chave: text("chave").notNull(),
-    chaveMiniatura: text("chave_miniatura").notNull(),
-    criadoPor: uuid("criado_por")
-      .notNull()
-      .references(() => usuarios.id, { onDelete: "restrict" }),
+      .references(() => bens.id, { onDelete: "cascade" }),
+    numero: text("numero").notNull(),
+    tipo: tipoNumeroEnum("tipo").notNull(),
+    formato: formatoNumeroEnum("formato").notNull(),
     criadoEm: criadoEm(),
   },
   (t) => [
-    index("fotos_item_item_idx").on(t.itemId),
-    uniqueIndex("fotos_item_chave_unica").on(t.chave),
+    index("bem_numeros_numero_idx").on(t.numero),
+    uniqueIndex("bem_numeros_bem_numero_unico").on(t.bemId, t.numero),
+    uniqueIndex("bem_numeros_um_principal").on(t.bemId).where(sql`${t.tipo} = 'principal'`),
   ],
 );
 
-export const historico = pgTable(
-  "historico",
+/** Dados extras de bens que são computadores. */
+export const computadores = pgTable(
+  "computadores",
+  {
+    bemId: uuid("bem_id")
+      .primaryKey()
+      .references(() => bens.id, { onDelete: "cascade" }),
+    nomeRede: text("nome_rede"),
+    licenca: text("licenca"),
+    // Texto livre: "1", "12", "Sem Guichê"…
+    guiche: text("guiche"),
+  },
+  (t) => [index("computadores_nome_rede_idx").on(t.nomeRede)],
+);
+
+/**
+ * Monitores ligados a um computador. `monitorId` fica vazio quando o número informado
+ * não corresponde a exatamente um monitor cadastrado; o valor da planilha fica em
+ * `valorOriginal` ("X", "7700000000"…).
+ */
+export const computadorMonitores = pgTable(
+  "computador_monitores",
   {
     id: uuid("id").primaryKey().defaultRandom(),
-    itemId: uuid("item_id")
+    computadorId: uuid("computador_id")
       .notNull()
-      .references(() => itens.id, { onDelete: "cascade" }),
-    usuarioId: uuid("usuario_id")
-      .notNull()
-      .references(() => usuarios.id, { onDelete: "restrict" }),
-    acao: acaoHistoricoEnum("acao").notNull(),
-    // Ex.: { "sala": { "de": "...", "para": "..." } }
-    detalhes: jsonb("detalhes"),
+      .references(() => computadores.bemId, { onDelete: "cascade" }),
+    monitorId: uuid("monitor_id").references(() => bens.id, { onDelete: "set null" }),
+    valorOriginal: text("valor_original"),
     criadoEm: criadoEm(),
   },
-  (t) => [index("historico_item_idx").on(t.itemId)],
+  (t) => [
+    index("computador_monitores_computador_idx").on(t.computadorId),
+    index("computador_monitores_monitor_idx").on(t.monitorId),
+  ],
 );
+
+export const fotosBem = pgTable(
+  "fotos_bem",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    bemId: uuid("bem_id")
+      .notNull()
+      .references(() => bens.id, { onDelete: "cascade" }),
+    // Chaves do arquivo (R2 ou pasta local): foto (até 1600px) e miniatura (400px).
+    chave: text("chave").notNull(),
+    chaveMiniatura: text("chave_miniatura").notNull(),
+    criadoPor: uuid("criado_por").references(() => usuarios.id, { onDelete: "set null" }),
+    criadoEm: criadoEm(),
+  },
+  (t) => [index("fotos_bem_bem_idx").on(t.bemId), uniqueIndex("fotos_bem_chave_unica").on(t.chave)],
+);
+
+export const movimentacoes = pgTable(
+  "movimentacoes",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    bemId: uuid("bem_id")
+      .notNull()
+      .references(() => bens.id, { onDelete: "cascade" }),
+    usuarioId: uuid("usuario_id").references(() => usuarios.id, { onDelete: "set null" }),
+    deLocalId: uuid("de_local_id").references(() => locais.id, { onDelete: "restrict" }),
+    paraLocalId: uuid("para_local_id").references(() => locais.id, { onDelete: "restrict" }),
+    deSetorId: uuid("de_setor_id").references(() => setores.id, { onDelete: "restrict" }),
+    paraSetorId: uuid("para_setor_id").references(() => setores.id, { onDelete: "restrict" }),
+    motivo: text("motivo").notNull(),
+    criadoEm: criadoEm(),
+  },
+  (t) => [index("movimentacoes_bem_idx").on(t.bemId)],
+);
+
+/** Uma linha da planilha importada, guardada como veio, ligada ao bem que gerou. */
+export const importacaoLinhas = pgTable(
+  "importacao_linhas",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    importacaoId: uuid("importacao_id")
+      .notNull()
+      .references(() => importacoes.id, { onDelete: "cascade" }),
+    aba: text("aba").notNull(),
+    linha: integer("linha").notNull(),
+    dados: jsonb("dados").notNull(),
+    // O que a importação fez de diferente do valor literal (ex.: "NÃO INFORMADO" → sem local).
+    observacoes: jsonb("observacoes").$type<string[]>().notNull().default([]),
+    bemId: uuid("bem_id").references(() => bens.id, { onDelete: "set null" }),
+  },
+  (t) => [
+    index("importacao_linhas_importacao_idx").on(t.importacaoId),
+    index("importacao_linhas_bem_idx").on(t.bemId),
+  ],
+);
+
+// ---------------------------------------------------------------- auditoria
+
+/** Trilha de tudo que muda no sistema: quem, quando, de onde, antes e depois. */
+export const auditoria = pgTable(
+  "auditoria",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    usuarioId: uuid("usuario_id").references(() => usuarios.id, { onDelete: "set null" }),
+    entidade: text("entidade").notNull(), // "bem", "usuario", "setor"…
+    entidadeId: text("entidade_id"),
+    acao: text("acao").notNull(), // "criar", "editar", "mover", "importar"…
+    antes: jsonb("antes"),
+    depois: jsonb("depois"),
+    ip: text("ip"),
+    criadoEm: criadoEm(),
+  },
+  (t) => [
+    index("auditoria_entidade_idx").on(t.entidade, t.entidadeId),
+    index("auditoria_criado_em_idx").on(t.criadoEm),
+  ],
+);
+
+// ---------------------------------------------------------------- tipos
 
 export type Usuario = typeof usuarios.$inferSelect;
 export type Perfil = (typeof perfilEnum.enumValues)[number];
-export type EstadoItem = (typeof estadoItemEnum.enumValues)[number];
+export type OrigemBem = (typeof origemBemEnum.enumValues)[number];
+export type Conservacao = (typeof conservacaoEnum.enumValues)[number];
+export type StatusBem = (typeof statusBemEnum.enumValues)[number];
+export type FormatoNumero = (typeof formatoNumeroEnum.enumValues)[number];

@@ -17,7 +17,7 @@ export default async function PaginaLogin() {
           <div className="mx-auto mb-3 flex size-12 items-center justify-center rounded-xl bg-blue-700 text-lg font-bold text-white">
             CP
           </div>
-          <h1 className="text-xl font-semibold text-slate-900">Catálogo Patrimonial</h1>
+          <h1 className="text-xl font-semibold text-slate-900">Patrimônio GTI/NUINF</h1>
           <p className="mt-1 text-sm text-slate-600">Entre com o login e a senha que o admin criou para você.</p>
         </div>
 

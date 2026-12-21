@@ -1,65 +1,97 @@
-import { count, eq } from "drizzle-orm";
+import { count, eq, isNull } from "drizzle-orm";
 import Link from "next/link";
-import { Cartao, classesBotao, cx, Titulo } from "@/components/ui";
+import { Cartao, classesBotao, cx, Input, Titulo } from "@/components/ui";
 import { db } from "@/db";
-import { itens, salas, setores } from "@/db/schema";
+import { bens, categorias } from "@/db/schema";
 import { exigirUsuario } from "@/lib/auth";
+import { rotuloStatus, STATUS } from "@/lib/bens";
+import { podeEditar } from "@/lib/perfis";
 
 export default async function PaginaInicio() {
   const usuario = await exigirUsuario();
 
-  const [[totalItens], [totalSetores], [totalSalas]] = await Promise.all([
-    db.select({ n: count() }).from(itens),
-    db.select({ n: count() }).from(setores).where(eq(setores.ativo, true)),
-    db.select({ n: count() }).from(salas).where(eq(salas.ativo, true)),
+  const [[total], porStatus, porCategoria, [semLocal]] = await Promise.all([
+    db.select({ n: count() }).from(bens),
+    db.select({ status: bens.status, n: count() }).from(bens).groupBy(bens.status),
+    db
+      .select({ id: categorias.id, nome: categorias.nome, n: count(bens.id) })
+      .from(categorias)
+      .innerJoin(bens, eq(bens.categoriaId, categorias.id))
+      .groupBy(categorias.id),
+    db.select({ n: count() }).from(bens).where(isNull(bens.localId)),
   ]);
-
-  const numeros = [
-    { rotulo: "Itens patrimoniados", valor: totalItens.n, href: "/itens" },
-    { rotulo: "Setores ativos", valor: totalSetores.n, href: usuario.perfil === "admin" ? "/admin/locais" : null },
-    { rotulo: "Salas ativas", valor: totalSalas.n, href: usuario.perfil === "admin" ? "/admin/locais" : null },
-  ];
+  porCategoria.sort((a, b) => b.n - a.n);
 
   return (
     <>
-      <Titulo descricao="Resumo do inventário.">Olá, {usuario.nome.split(" ")[0]}</Titulo>
+      <Titulo descricao="Controle e vistoria de patrimônio · GTI/NUINF">Olá, {usuario.nome.split(" ")[0]}</Titulo>
 
-      <Link href="/itens/novo" className={cx(classesBotao("primario"), "mb-4 w-full py-4 text-lg sm:w-auto")}>
-        + Cadastrar item
-      </Link>
+      <form action="/bens" role="search" className="mb-4 flex gap-2">
+        <Input name="q" type="search" placeholder="Patrimônio, série, nome na rede…" aria-label="Buscar bem" autoComplete="off" />
+        <button type="submit" className={classesBotao("secundario")}>
+          Buscar
+        </button>
+      </form>
 
-      <div className="grid grid-cols-3 gap-3">
-        {numeros.map((n) => {
-          const conteudo = (
-            <>
-              <p className="text-2xl font-semibold tabular-nums text-slate-900 sm:text-3xl">{n.valor}</p>
-              <p className="mt-1 text-xs text-slate-600 sm:text-sm">{n.rotulo}</p>
-            </>
-          );
-          return (
-            <Cartao key={n.rotulo} className="p-0 sm:p-0">
-              {n.href ? (
-                <Link href={n.href} className="block rounded-xl p-3 hover:bg-slate-50 sm:p-4">
-                  {conteudo}
-                </Link>
-              ) : (
-                <div className="p-3 sm:p-4">{conteudo}</div>
-              )}
-            </Cartao>
-          );
-        })}
-      </div>
+      {podeEditar(usuario.perfil) && (
+        <Link href="/bens/novo" className={cx(classesBotao("primario"), "mb-4 w-full py-4 text-lg sm:w-auto")}>
+          + Cadastrar bem
+        </Link>
+      )}
 
-      {usuario.perfil === "admin" && totalSalas.n === 0 && (
-        <Cartao className="mt-4 border-amber-200 bg-amber-50">
-          <p className="text-sm text-amber-900">
-            Antes de cadastrar itens,{" "}
-            <Link href="/admin/locais" className="font-medium underline">
-              cadastre os setores e salas
+      {total.n === 0 ? (
+        <Cartao>
+          <p className="text-sm text-slate-700">Nenhum bem cadastrado ainda.</p>
+          {usuario.perfil === "administrador" && (
+            <Link href="/admin/importar" className="mt-2 inline-block text-sm font-medium text-blue-700 underline">
+              Importar a planilha do GTI/NUINF
             </Link>
-            .
-          </p>
+          )}
         </Cartao>
+      ) : (
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Cartao>
+            <Link href="/bens" className="block">
+              <p className="text-3xl font-semibold text-slate-900 tabular-nums">{total.n.toLocaleString("pt-BR")}</p>
+              <p className="text-sm text-slate-600">bens cadastrados</p>
+            </Link>
+            <ul className="mt-3 space-y-1 text-sm">
+              {STATUS.map((s) => {
+                const n = porStatus.find((p) => p.status === s.valor)?.n ?? 0;
+                if (!n) return null;
+                return (
+                  <li key={s.valor}>
+                    <Link href={`/bens?status=${s.valor}`} className="flex justify-between hover:underline">
+                      <span className="text-slate-700">{rotuloStatus(s.valor).rotulo}</span>
+                      <span className="tabular-nums">{n}</span>
+                    </Link>
+                  </li>
+                );
+              })}
+              {semLocal.n > 0 && (
+                <li>
+                  <Link href="/bens?local=sem" className="flex justify-between text-amber-800 hover:underline">
+                    <span>Sem local</span>
+                    <span className="tabular-nums">{semLocal.n}</span>
+                  </Link>
+                </li>
+              )}
+            </ul>
+          </Cartao>
+          <Cartao>
+            <h2 className="mb-2 text-sm font-medium text-slate-700">Por categoria</h2>
+            <ul className="space-y-1 text-sm">
+              {porCategoria.map((c) => (
+                <li key={c.id}>
+                  <Link href={`/bens?categoria=${c.id}`} className="flex justify-between hover:underline">
+                    <span className="text-slate-700">{c.nome}</span>
+                    <span className="tabular-nums">{c.n}</span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </Cartao>
+        </div>
       )}
     </>
   );

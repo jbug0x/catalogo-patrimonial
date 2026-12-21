@@ -11,7 +11,10 @@
     "db:migrar": "tsx scripts/migrar.ts",
     "admin:criar": "tsx scripts/criar-admin.ts",
     "typecheck": "tsc --noEmit",
-    "r2:cors": "tsx scripts/r2-cors.ts"
+    "r2:cors": "tsx scripts/r2-cors.ts",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "importar": "tsx scripts/importar.ts"
   },
   "dependencies": {
     "aws4fetch": "^1.0.20",
@@ -36,7 +39,8 @@
     "eslint-config-next": "16.5.1",
     "tailwindcss": "4.3.3",
     "tsx": "^4.23.16",
-    "typescript": "^5"
+    "typescript": "^5",
+    "vitest": "^5.1.2"
   },
   "packageManager": "pnpm@12.14.0"
 }
