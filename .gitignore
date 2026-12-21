@@ -158,3 +158,6 @@ vite.config.ts.timestamp-*
 
 # Fotos gravadas localmente (ARMAZENAMENTO=local)
 /arquivos
+
+# Planilhas e dados reais (nunca commitar)
+/dados

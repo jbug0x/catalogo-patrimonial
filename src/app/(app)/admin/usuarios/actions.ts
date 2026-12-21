@@ -65,8 +65,8 @@ export async function editarUsuario(
 
   const ativo = r.data.ativo === "on";
   const ehVoceMesmo = id === admin.id;
-  if (ehVoceMesmo && (!ativo || r.data.perfil !== "admin")) {
-    return { erro: "Você não pode desativar nem tirar o perfil de admin da sua própria conta." };
+  if (ehVoceMesmo && (!ativo || r.data.perfil !== "administrador")) {
+    return { erro: "Você não pode desativar nem tirar o perfil de administrador da sua própria conta." };
   }
 
   const novaSenha = r.data.novaSenha || null;

@@ -26,10 +26,10 @@ async function main() {
   const senhaHash = await bcrypt.hash(senha, 12);
   await db
     .insert(usuarios)
-    .values({ login, nome, senhaHash, perfil: "admin", ativo: true })
+    .values({ login, nome, senhaHash, perfil: "administrador", ativo: true })
     .onConflictDoUpdate({
       target: usuarios.login,
-      set: { senhaHash, perfil: "admin", ativo: true, nome },
+      set: { senhaHash, perfil: "administrador", ativo: true, nome },
     });
 
   await conexao.end();

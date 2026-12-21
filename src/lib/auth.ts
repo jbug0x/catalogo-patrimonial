@@ -1,7 +1,7 @@
 import "server-only";
 import { createHash, randomBytes } from "node:crypto";
 import { and, eq, gt } from "drizzle-orm";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { cache } from "react";
 import { db } from "@/db";
@@ -88,6 +88,20 @@ export async function exigirUsuario(): Promise<UsuarioAtual> {
 /** Use em páginas e Server Actions do admin. */
 export async function exigirAdmin(): Promise<UsuarioAtual> {
   const usuario = await exigirUsuario();
-  if (usuario.perfil !== "admin") redirect("/");
+  if (usuario.perfil !== "administrador") redirect("/");
   return usuario;
+}
+
+/** Use onde a ação altera bens: administrador ou técnico. */
+export async function exigirEditor(): Promise<UsuarioAtual> {
+  const usuario = await exigirUsuario();
+  if (usuario.perfil === "consulta") redirect("/");
+  return usuario;
+}
+
+/** IP de quem fez a requisição (para a auditoria). Atrás de proxy, o primeiro do X-Forwarded-For. */
+export async function ipDaRequisicao(): Promise<string | null> {
+  const h = await headers();
+  const encaminhado = h.get("x-forwarded-for")?.split(",")[0]?.trim();
+  return (encaminhado || h.get("x-real-ip") || null)?.slice(0, 64) ?? null;
 }

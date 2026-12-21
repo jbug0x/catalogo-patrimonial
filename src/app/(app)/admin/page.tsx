@@ -1,0 +1,33 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { Cartao, Titulo } from "@/components/ui";
+import { exigirAdmin } from "@/lib/auth";
+
+export const metadata: Metadata = { title: "Administração" };
+
+const ATALHOS = [
+  { href: "/admin/importar", titulo: "Importar planilha", texto: "Carregar bens de um .xlsx, com prévia e relatório de pendências." },
+  { href: "/admin/cadastros?tipo=locais", titulo: "Locais", texto: "Sala GTI, NUINF, andares…" },
+  { href: "/admin/cadastros?tipo=setores", titulo: "Setores", texto: "Unidades responsáveis pelos bens." },
+  { href: "/admin/cadastros?tipo=categorias", titulo: "Categorias", texto: "Computadores, Monitores, Rede…" },
+  { href: "/admin/usuarios", titulo: "Usuários", texto: "Acesso e perfis (Administrador, Técnico, Consulta)." },
+];
+
+export default async function PaginaAdmin() {
+  await exigirAdmin();
+  return (
+    <>
+      <Titulo>Administração</Titulo>
+      <div className="grid gap-3 sm:grid-cols-2">
+        {ATALHOS.map((a) => (
+          <Link key={a.href} href={a.href}>
+            <Cartao className="h-full hover:border-blue-300">
+              <p className="font-medium text-slate-900">{a.titulo}</p>
+              <p className="mt-1 text-sm text-slate-600">{a.texto}</p>
+            </Cartao>
+          </Link>
+        ))}
+      </div>
+    </>
+  );
+}

@@ -6,6 +6,7 @@ import { Campo, Cartao, Input, Select, Selo, Titulo } from "@/components/ui";
 import { db } from "@/db";
 import { usuarios } from "@/db/schema";
 import { exigirAdmin } from "@/lib/auth";
+import { PERFIS, rotuloPerfil } from "@/lib/perfis";
 import { criarUsuario } from "./actions";
 
 export const metadata: Metadata = { title: "Usuários" };
@@ -45,7 +46,7 @@ export default async function PaginaUsuarios() {
                     <p className="truncate text-sm text-slate-500">{u.login}</p>
                   </div>
                   <div className="flex shrink-0 gap-1.5">
-                    {u.perfil === "admin" && <Selo cor="azul">Admin</Selo>}
+                    <Selo cor={u.perfil === "administrador" ? "azul" : "cinza"}>{rotuloPerfil(u.perfil)}</Selo>
                     {!u.ativo && <Selo cor="vermelho">Inativo</Selo>}
                   </div>
                   <span aria-hidden className="text-slate-400">›</span>
@@ -77,9 +78,12 @@ export default async function PaginaUsuarios() {
               <Input id="senha" name="senha" type="password" autoComplete="new-password" minLength={8} required />
             </Campo>
             <Campo rotulo="Perfil" htmlFor="perfil">
-              <Select id="perfil" name="perfil" defaultValue="operador">
-                <option value="operador">Operador: cadastra itens</option>
-                <option value="admin">Admin: também gerencia usuários e locais</option>
+              <Select id="perfil" name="perfil" defaultValue="tecnico">
+                {PERFIS.map((p) => (
+                  <option key={p.valor} value={p.valor}>
+                    {p.rotulo}: {p.descricao}
+                  </option>
+                ))}
               </Select>
             </Campo>
             <BotaoEnviar className="w-full">Criar usuário</BotaoEnviar>

@@ -5,7 +5,7 @@ import "./globals.css";
 const geist = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
 
 export const metadata: Metadata = {
-  title: { default: "Catálogo Patrimonial", template: "%s · Catálogo Patrimonial" },
+  title: { default: "Patrimônio GTI/NUINF", template: "%s · Patrimônio GTI/NUINF" },
   description: "Cadastro e inventário de patrimônio.",
 };
 

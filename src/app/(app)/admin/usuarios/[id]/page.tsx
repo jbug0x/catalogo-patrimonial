@@ -8,6 +8,7 @@ import { Campo, Cartao, Input, Select, Titulo } from "@/components/ui";
 import { db } from "@/db";
 import { usuarios } from "@/db/schema";
 import { exigirAdmin } from "@/lib/auth";
+import { PERFIS } from "@/lib/perfis";
 import { editarUsuario } from "../actions";
 
 export const metadata: Metadata = { title: "Editar usuário" };
@@ -45,8 +46,11 @@ export default async function PaginaEditarUsuario({ params }: PageProps<"/admin/
           </Campo>
           <Campo rotulo="Perfil" htmlFor="perfil">
             <Select id="perfil" name="perfil" defaultValue={u.perfil} disabled={ehVoceMesmo}>
-              <option value="operador">Operador</option>
-              <option value="admin">Admin</option>
+              {PERFIS.map((p) => (
+                <option key={p.valor} value={p.valor}>
+                  {p.rotulo}
+                </option>
+              ))}
             </Select>
             {/* Campo desabilitado não é enviado: repete o valor. */}
             {ehVoceMesmo && <input type="hidden" name="perfil" value={u.perfil} />}
