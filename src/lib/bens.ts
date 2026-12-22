@@ -62,8 +62,18 @@ const listaDeNumeros = z
   )
   .pipe(z.array(z.string().max(40, "Número muito longo.")).max(20, "Números demais."));
 
+/** "" = não informado (vira pendência). "mesmo" = tem, e ele usa o patrimônio do computador. */
+const respostaMonitor = z
+  .enum(["", "sim", "nao", "mesmo"])
+  .transform((v) => (v === "mesmo" ? ("mesmo" as const) : v ? v === "sim" : null));
+
+export const rotuloMonitor = (tem: boolean | null, mesmoPatrimonio = false) =>
+  tem === null ? null : !tem ? "Não" : mesmoPatrimonio ? "Sim, com o mesmo patrimônio do computador" : "Sim";
+
 export const esquemaBem = z.object({
   numeroPrincipal: textoOpcional(40, "Número de patrimônio"),
+  /** O bem não tem número. Ignorado quando um número é informado. */
+  semPatrimonio: z.boolean(),
   numerosSecundarios: listaDeNumeros,
   descricao: z.string().trim().min(1, "Informe a descrição do bem.").max(200, "Descrição muito longa."),
   categoriaId: idOpcional,
@@ -85,8 +95,7 @@ export const esquemaBem = z.object({
       nomeRede: textoOpcional(60, "Nome na rede"),
       licenca: textoOpcional(200, "Licença"),
       guiche: textoOpcional(40, "Guichê"),
-      /** "" = não informado (vira pendência). */
-      temMonitor: z.enum(["", "sim", "nao"]).transform((v) => (v ? v === "sim" : null)),
+      temMonitor: respostaMonitor,
       monitores: listaDeNumeros,
     })
     .nullable(),
@@ -117,11 +126,13 @@ export const esquemaLote = z
       .string()
       .transform((v) => v || null)
       .pipe(z.enum(["otimo", "bom", "regular", "ruim", "inservivel"]).nullable()),
-    temMonitor: z.enum(["", "sim", "nao"]).transform((v) => (v ? v === "sim" : null)),
+    temMonitor: respostaMonitor,
+    /** Marcar que não têm patrimônio (só vale para os que estão sem número). */
+    semPatrimonio: z.boolean(),
     motivo: z.string().trim().max(500, "Motivo muito longo."),
     soVazios: z.boolean(),
   })
-  .refine((l) => l.localId || l.setorId || l.conservacao || l.temMonitor !== null, "Escolha o que preencher.")
+  .refine((l) => l.localId || l.setorId || l.conservacao || l.temMonitor !== null || l.semPatrimonio, "Escolha o que preencher.")
   .refine((l) => !(l.localId || l.setorId) || l.motivo.length >= 3, "Informe o motivo da movimentação.");
 
 export type DadosLote = z.input<typeof esquemaLote>;

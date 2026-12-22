@@ -293,6 +293,8 @@ export function bensDoPlanoParaPendencias(plano: PlanoImportacao): BemParaPenden
     origem: b.origem,
     status: b.status,
     numSerie: b.numSerie,
+    // Mesmo escrito "SEM PATRIMÔNIO", fica para alguém conferir e marcar.
+    semPatrimonio: false,
     temLocal: b.local !== null,
     temSetor: b.setor !== null,
     temConservacao: b.conservacao !== null,
@@ -301,6 +303,7 @@ export function bensDoPlanoParaPendencias(plano: PlanoImportacao): BemParaPenden
       nomeRede: b.computador.nomeRede,
       licenca: b.computador.licenca,
       temMonitor: b.computador.temMonitor,
+      monitorMesmoPatrimonio: false,
       monitores: b.computador.monitores.map((m) => ({ monitorId: m.monitorRef, valorOriginal: m.valorOriginal })),
     },
   }));

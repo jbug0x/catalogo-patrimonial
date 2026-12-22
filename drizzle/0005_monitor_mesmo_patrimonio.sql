@@ -1,0 +1,1 @@
+ALTER TABLE "computadores" ADD COLUMN "monitor_mesmo_patrimonio" boolean DEFAULT false NOT NULL;

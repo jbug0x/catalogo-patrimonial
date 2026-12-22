@@ -157,7 +157,7 @@ export async function gerarExcelResumo(resumo: Resumo, linhas: LinhaResumo[], fi
     ],
     linhas.map((b) => [
       b.codigo,
-      b.numero,
+      b.numero ?? (b.semPatrimonio ? "Sem patrimônio" : null),
       b.outrosNumeros,
       b.descricao,
       b.categoria,
@@ -172,7 +172,7 @@ export async function gerarExcelResumo(resumo: Resumo, linhas: LinhaResumo[], fi
       b.nomeRede,
       b.licenca,
       b.guiche,
-      b.tipo !== "computador" ? null : b.temMonitor === null ? "Não informado" : b.temMonitor ? "Sim" : "Não",
+      b.tipo !== "computador" ? null : b.temMonitor === null ? "Não informado" : !b.temMonitor ? "Não" : b.monitorMesmoPatrimonio ? "Sim (mesmo patrimônio)" : "Sim",
       b.observacao,
     ]),
   );

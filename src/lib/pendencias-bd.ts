@@ -30,12 +30,14 @@ export async function bensParaPendencias(bd: Bd): Promise<(BemParaPendencias & {
         origem: bens.origem,
         status: bens.status,
         numSerie: bens.numSerie,
+        semPatrimonio: bens.semPatrimonio,
         localId: bens.localId,
         local: locais.nome,
         setor: setores.nome,
         nomeRede: computadores.nomeRede,
         licenca: computadores.licenca,
         temMonitor: computadores.temMonitor,
+        monitorMesmoPatrimonio: computadores.monitorMesmoPatrimonio,
       })
       .from(bens)
       .leftJoin(categorias, eq(categorias.id, bens.categoriaId))
@@ -69,6 +71,7 @@ export async function bensParaPendencias(bd: Bd): Promise<(BemParaPendencias & {
     origem: b.origem,
     status: b.status,
     numSerie: b.numSerie,
+    semPatrimonio: b.semPatrimonio,
     temLocal: b.localId !== null,
     temSetor: b.setorId !== null,
     temConservacao: b.conservacao !== null,
@@ -78,6 +81,7 @@ export async function bensParaPendencias(bd: Bd): Promise<(BemParaPendencias & {
           nomeRede: b.nomeRede,
           licenca: b.licenca,
           temMonitor: b.temMonitor,
+          monitorMesmoPatrimonio: b.monitorMesmoPatrimonio ?? false,
           monitores: (monitoresDoPc.get(b.id) ?? []).map((m) => ({
             monitorId: m.monitorId,
             valorOriginal: m.valorOriginal,

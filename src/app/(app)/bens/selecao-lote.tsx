@@ -7,7 +7,7 @@ import type { EstadoForm } from "@/lib/formularios";
 import { preencherEmLote } from "./actions";
 
 type Opcao = { id: string; nome: string };
-export type CampoLote = "setor" | "local" | "conservacao" | "temMonitor";
+export type CampoLote = "setor" | "local" | "conservacao" | "temMonitor" | "semPatrimonio";
 
 const Contexto = createContext<{ marcados: Set<string>; alternar: (id: string) => void } | null>(null);
 
@@ -22,7 +22,7 @@ export function SelecaoLote({
   idsDeTodos,
   setores,
   locais,
-  campos = ["setor", "local", "conservacao", "temMonitor"],
+  campos = ["setor", "local", "conservacao", "temMonitor", "semPatrimonio"],
   children,
 }: {
   idsDaPagina: string[];
@@ -66,6 +66,7 @@ export function SelecaoLote({
       localId: txt("localId"),
       conservacao: txt("conservacao") as DadosLote["conservacao"],
       temMonitor: txt("temMonitor") as DadosLote["temMonitor"],
+      semPatrimonio: txt("semPatrimonio") === "sim",
       motivo: txt("motivo"),
       soVazios: f.get("substituir") !== "on",
     };
@@ -87,11 +88,21 @@ export function SelecaoLote({
         key="mon"
         nome="temMonitor"
         rotulo="Tem monitor secundário?"
-        dica="Só computadores sem monitor informado."
+        dica="Só muda computadores que ainda não têm o número de um monitor."
         opcoes={[
           ["nao", "Não"],
-          ["sim", "Sim"],
+          ["sim", "Sim, com patrimônio próprio"],
+          ["mesmo", "Sim, com o mesmo patrimônio do computador"],
         ]}
+      />
+    ),
+    semPatrimonio: (
+      <Menu
+        key="pat"
+        nome="semPatrimonio"
+        rotulo="Patrimônio"
+        dica="Só marca os bens que estão sem número."
+        opcoes={[["sim", "Não tem patrimônio"]]}
       />
     ),
   };

@@ -2,7 +2,7 @@
 import { and, eq, inArray } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, inject, it } from "vitest";
 import { criarBd } from "@/db/conexao";
-import { auditoria, bens, categorias, computadores, computadorMonitores, locais, movimentacoes, setores, usuarios } from "@/db/schema";
+import { auditoria, bemNumeros, bens, categorias, computadores, computadorMonitores, locais, movimentacoes, setores, usuarios } from "@/db/schema";
 import { aplicarLote, ErroLote, type MudancasLote } from "@/lib/lote";
 
 const url = inject("urlBancoTeste");
@@ -12,7 +12,7 @@ describe.skipIf(!url)("preenchimento em lote", () => {
   const n = Date.now();
   let usuarioId: string, catPc: string, catGeral: string, l1: string, l2: string, s1: string;
   let vazio: string, cheio: string, pc: string, pcComMonitor: string;
-  const nada: MudancasLote = { localId: null, setorId: null, conservacao: null, temMonitor: null, motivo: "Lote", soVazios: true };
+  const nada: MudancasLote = { localId: null, setorId: null, conservacao: null, temMonitor: null, semPatrimonio: false, motivo: "Lote", soVazios: true };
   const aplicar = (ids: string[], m: Partial<MudancasLote>) => aplicarLote(bd, ids, { ...nada, ...m }, { usuarioId, ip: null });
   const ler = async (id: string) => (await bd.select().from(bens).where(eq(bens.id, id)))[0];
   const movs = (id: string) => bd.select().from(movimentacoes).where(eq(movimentacoes.bemId, id));
@@ -77,6 +77,33 @@ describe.skipIf(!url)("preenchimento em lote", () => {
     expect(r).toEqual({ alterados: 1, iguais: 2 });
     expect(await temMonitor(pc)).toBe(false);
     expect(await temMonitor(pcComMonitor)).toBeNull();
+  });
+
+  it("monitor com o mesmo patrimônio: troca o \"X\", mas não quem cita um número", async () => {
+    const linha = async (id: string) => (await bd.select().from(computadores).where(eq(computadores.bemId, id)))[0];
+    const citados = () => bd.select().from(computadorMonitores).where(eq(computadorMonitores.computadorId, pcComMonitor));
+    expect(await aplicar([vazio, pc, pcComMonitor], { temMonitor: "mesmo" })).toEqual({ alterados: 2, iguais: 1 });
+    expect(await linha(pcComMonitor)).toMatchObject({ temMonitor: true, monitorMesmoPatrimonio: true });
+    expect(await citados()).toEqual([]);
+    expect(await aplicar([pc], { temMonitor: "mesmo" })).toEqual({ alterados: 0, iguais: 1 });
+    await aplicar([pc], { temMonitor: false, soVazios: false });
+    expect(await linha(pc)).toMatchObject({ temMonitor: false, monitorMesmoPatrimonio: false });
+
+    await bd.update(computadores).set({ monitorMesmoPatrimonio: false }).where(eq(computadores.bemId, pcComMonitor));
+    await bd.insert(computadorMonitores).values({ computadorId: pcComMonitor, valorOriginal: "77000000090099" });
+    expect(await aplicar([pcComMonitor], { temMonitor: "mesmo", soVazios: false })).toEqual({ alterados: 0, iguais: 1 });
+    expect(await citados()).toHaveLength(1);
+  });
+
+  it("sem patrimônio: marca só quem está sem número, com histórico", async () => {
+    await bd.insert(bemNumeros).values({ bemId: cheio, numero: "009901", tipo: "principal", formato: "antigo" });
+    await bd.insert(bemNumeros).values({ bemId: pc, numero: "009902", tipo: "secundario", formato: "antigo" });
+    expect(await aplicar([vazio, cheio, pc], { semPatrimonio: true, soVazios: false })).toEqual({ alterados: 2, iguais: 1 });
+    expect((await ler(vazio)).semPatrimonio).toBe(true);
+    expect((await ler(pc)).semPatrimonio).toBe(true);
+    expect((await ler(cheio)).semPatrimonio).toBe(false);
+    const [a] = await bd.select().from(auditoria).where(eq(auditoria.entidadeId, vazio));
+    expect(a.depois).toEqual({ "Sem patrimônio": "Sim" });
   });
 
   it("recusa local desativado sem gravar nada", async () => {

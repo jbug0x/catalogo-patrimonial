@@ -26,6 +26,7 @@ import {
   esquemaMovimentacao,
   MAX_FOTOS,
   rotuloConservacao,
+  rotuloMonitor,
   rotuloOrigem,
   rotuloStatus,
   type DadosBem,
@@ -39,8 +40,6 @@ import { classificarNumero } from "@/lib/patrimonio";
 export type ResultadoSalvar = {
   erro?: string;
 };
-
-const rotuloSimNao = (v: boolean | null) => (v === null ? null : v ? "Sim" : "Não");
 
 /** Gera os destinos de envio para `quantidade` fotos novas. */
 export async function prepararFotos(quantidade: number) {
@@ -87,21 +86,26 @@ export async function salvarBem(id: string | null, dados: DadosBem): Promise<Res
   if (b.categoriaId && !categoria) return { erro: "A categoria escolhida não existe." };
   const ehMonitor = categoria?.tipo === "monitor";
   // Quem informa o monitor já disse que tem; quem diz que não tem não fica com monitor ligado.
+  const mesmoPatrimonio = b.computador?.temMonitor === "mesmo";
   const pc =
     categoria?.tipo === "computador" && b.computador
       ? {
           ...b.computador,
-          temMonitor: b.computador.temMonitor === false ? false : b.computador.monitores.length ? true : b.computador.temMonitor,
-          monitores: b.computador.temMonitor === false ? [] : [...new Set(b.computador.monitores)],
+          temMonitor: mesmoPatrimonio || (b.computador.monitores.length > 0 && b.computador.temMonitor !== false) ? true : (b.computador.temMonitor as boolean | null),
+          monitorMesmoPatrimonio: mesmoPatrimonio,
+          monitores: b.computador.temMonitor === false || mesmoPatrimonio ? [] : [...new Set(b.computador.monitores)],
         }
       : null;
-  const dadosPc = pc && { nomeRede: pc.nomeRede, licenca: pc.licenca, guiche: pc.guiche, temMonitor: pc.temMonitor };
+  const dadosPc = pc && { nomeRede: pc.nomeRede, licenca: pc.licenca, guiche: pc.guiche, temMonitor: pc.temMonitor, monitorMesmoPatrimonio: pc.monitorMesmoPatrimonio };
+
+  const semPatrimonio = b.semPatrimonio && !b.numeroPrincipal;
 
   const valoresBem = {
     descricao: b.descricao,
     categoriaId: b.categoriaId,
     marca: b.marca,
     modelo: b.modelo,
+    semPatrimonio,
     numSerie: b.numSerie,
     origem: b.origem,
     conservacao: b.conservacao,
@@ -120,6 +124,7 @@ export async function salvarBem(id: string | null, dados: DadosBem): Promise<Res
   // Retrato legível do bem, para a auditoria.
   const retrato = (onde?: { local: string | null; setor: string | null }) => ({
     Patrimônio: b.numeroPrincipal,
+    "Sem patrimônio": semPatrimonio ? "Sim" : null,
     "Outros números": numeros.filter((n) => n !== b.numeroPrincipal),
     Descrição: b.descricao,
     Categoria: categoria?.nome ?? null,
@@ -136,7 +141,7 @@ export async function salvarBem(id: string | null, dados: DadosBem): Promise<Res
           "Nome na rede": pc.nomeRede,
           Licença: pc.licenca,
           Guichê: pc.guiche,
-          "Tem monitor secundário": rotuloSimNao(pc.temMonitor),
+          "Tem monitor secundário": rotuloMonitor(pc.temMonitor, pc.monitorMesmoPatrimonio),
           Monitores: pc.monitores,
         }
       : {}),
@@ -206,6 +211,7 @@ export async function salvarBem(id: string | null, dados: DadosBem): Promise<Res
       categoria: categorias.nome,
       marca: bens.marca,
       modelo: bens.modelo,
+      semPatrimonio: bens.semPatrimonio,
       numSerie: bens.numSerie,
       origem: bens.origem,
       conservacao: bens.conservacao,
@@ -245,6 +251,7 @@ export async function salvarBem(id: string | null, dados: DadosBem): Promise<Res
 
   const antes: Record<string, unknown> = {
     Patrimônio: principalAntes,
+    "Sem patrimônio": atual.semPatrimonio ? "Sim" : null,
     "Outros números": outrosAntes,
     Descrição: atual.descricao,
     Categoria: atual.categoria,
@@ -260,11 +267,13 @@ export async function salvarBem(id: string | null, dados: DadosBem): Promise<Res
           "Nome na rede": pcAtual[0].nomeRede,
           Licença: pcAtual[0].licenca,
           Guichê: pcAtual[0].guiche,
-          "Tem monitor secundário": rotuloSimNao(pcAtual[0].temMonitor),
+          "Tem monitor secundário": rotuloMonitor(pcAtual[0].temMonitor, pcAtual[0].monitorMesmoPatrimonio),
           Monitores: monitoresAntes,
         }
       : {}),
   };
+  // Com o mesmo patrimônio, os monitores já cadastrados à parte continuam ligados.
+  if (pc?.monitorMesmoPatrimonio) pc.monitores = monitoresAntes.filter((_, i) => linksAtuais[i].monitorId);
   const depois: Record<string, unknown> = retrato();
 
   const igual = (x: unknown, y: unknown) => JSON.stringify(x ?? null) === JSON.stringify(y ?? null);
@@ -384,7 +393,7 @@ export async function moverBem(id: string, _: EstadoForm, dados: FormData): Prom
   redirect(`/bens/${id}?salvo=movido`);
 }
 
-/** Preenche local, setor, conservação e/ou monitor de vários bens de uma vez. */
+/** Preenche local, setor, conservação, monitor e/ou "sem patrimônio" de vários bens de uma vez. */
 export async function preencherEmLote(dados: DadosLote): Promise<EstadoForm> {
   const usuario = await exigirEditor();
   const r = esquemaLote.safeParse(dados);

@@ -152,6 +152,8 @@ export const bens = pgTable(
     categoriaId: uuid("categoria_id").references(() => categorias.id, { onDelete: "restrict" }),
     marca: text("marca"),
     modelo: text("modelo"),
+    // Alguém confirmou que o bem não tem número: deixa de ser pendência.
+    semPatrimonio: boolean("sem_patrimonio").notNull().default(false),
     numSerie: text("num_serie"),
     origem: origemBemEnum("origem").notNull().default("procon"),
     conservacao: conservacaoEnum("conservacao"),
@@ -210,6 +212,8 @@ export const computadores = pgTable(
     guiche: text("guiche"),
     // null = ninguém informou ainda (vira pendência).
     temMonitor: boolean("tem_monitor"),
+    // O monitor secundário usa o mesmo patrimônio do computador: não precisa de cadastro próprio.
+    monitorMesmoPatrimonio: boolean("monitor_mesmo_patrimonio").notNull().default(false),
   },
   (t) => [index("computadores_nome_rede_idx").on(t.nomeRede)],
 );

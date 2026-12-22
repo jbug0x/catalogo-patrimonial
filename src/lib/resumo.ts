@@ -8,6 +8,7 @@ export type LinhaResumo = {
   id: string;
   codigo: string;
   numero: string | null;
+  semPatrimonio: boolean;
   outrosNumeros: string | null;
   descricao: string;
   categoriaId: string | null;
@@ -29,6 +30,7 @@ export type LinhaResumo = {
   guiche: string | null;
   /** null = não informado. Um monitor citado já conta como "tem". */
   temMonitor: boolean | null;
+  monitorMesmoPatrimonio: boolean;
 };
 
 export const AGRUPAMENTOS = [
@@ -67,7 +69,6 @@ export function calcularResumo(linhas: LinhaResumo[], todasPendencias: Pendencia
   const ids = new Set(linhas.map((l) => l.id));
   const pendencias = todasPendencias.filter((p) => p.bemIds.some((id) => ids.has(id)));
   const comPendencia = new Set(pendencias.flatMap((p) => p.bemIds));
-  const semPatrimonio = new Set(pendencias.filter((p) => p.tipo === "sem_patrimonio").flatMap((p) => p.bemIds));
 
   const contar = (l: LinhaResumo[]): Contagem => {
     const n = (f: (b: LinhaResumo) => boolean) => l.reduce((t, b) => t + (f(b) ? 1 : 0), 0);
@@ -78,7 +79,7 @@ export function calcularResumo(linhas: LinhaResumo[], todasPendencias: Pendencia
       ) as Record<Conservacao, number>,
       semConservacao: n((b) => b.conservacao === null),
       emManutencao: n((b) => b.status === "em_manutencao"),
-      semPatrimonio: n((b) => semPatrimonio.has(b.id)),
+      semPatrimonio: n((b) => b.numero === null),
       comPendencia: n((b) => comPendencia.has(b.id)),
     };
   };
@@ -102,7 +103,7 @@ export function calcularResumo(linhas: LinhaResumo[], todasPendencias: Pendencia
     comMonitor: l.filter((b) => b.temMonitor === true).length,
     semMonitor: l.filter((b) => b.temMonitor === false).length,
     naoInformado: l.filter((b) => b.temMonitor === null).length,
-    semPatrimonio: l.filter((b) => semPatrimonio.has(b.id)).length,
+    semPatrimonio: l.filter((b) => b.numero === null).length,
   });
   const pcs = linhas.filter((b) => b.tipo === "computador");
 

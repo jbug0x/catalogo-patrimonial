@@ -84,7 +84,7 @@ export default async function PaginaBem({ params, searchParams }: PageProps<"/be
       <header className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-start">
         <div className="min-w-0 flex-1">
           <p className="text-sm font-medium text-slate-500">
-            {principal ? "Patrimônio" : "Sem patrimônio"} · {bem.codigo}
+            {principal ? "Patrimônio" : bem.semPatrimonio ? "Sem patrimônio" : "Patrimônio não informado"} · {bem.codigo}
           </p>
           <h1 className="text-xl font-semibold break-all text-slate-900 sm:text-2xl">
             {principal?.numero ?? bem.computador?.nomeRede ?? bem.descricao}
@@ -214,7 +214,13 @@ export default async function PaginaBem({ params, searchParams }: PageProps<"/be
                   <dd className="mt-1 space-y-1">
                     {bem.computador.monitores.length === 0 && (
                       <p className="text-slate-900">
-                        {bem.computador.temMonitor === null ? "Não informado" : bem.computador.temMonitor ? "Tem, mas não cadastrado" : "Não tem"}
+                        {bem.computador.temMonitor === null
+                          ? "Não informado"
+                          : !bem.computador.temMonitor
+                            ? "Não tem"
+                            : bem.computador.monitorMesmoPatrimonio
+                              ? "Tem, com o mesmo patrimônio do computador"
+                              : "Tem, mas não cadastrado"}
                       </p>
                     )}
                     {bem.computador.monitores.map((m) =>
@@ -233,7 +239,7 @@ export default async function PaginaBem({ params, searchParams }: PageProps<"/be
                         </p>
                       ),
                     )}
-                    {editor && bem.computador.temMonitor !== false && !bem.computador.monitores.some((m) => !m.monitorId) && (
+                    {editor && bem.computador.temMonitor !== false && !bem.computador.monitorMesmoPatrimonio && !bem.computador.monitores.some((m) => !m.monitorId) && (
                       <Link href={`/bens/novo?monitorDe=${bem.id}`} className="block text-blue-700 underline">
                         + Cadastrar monitor deste computador
                       </Link>

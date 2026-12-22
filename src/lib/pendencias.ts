@@ -13,6 +13,8 @@ export type BemParaPendencias = {
   origem: OrigemBem;
   status: StatusBem;
   numSerie: string | null;
+  /** Marcado como "não tem patrimônio": a falta do número não é cobrada. */
+  semPatrimonio: boolean;
   temLocal: boolean;
   temSetor: boolean;
   temConservacao: boolean;
@@ -22,6 +24,8 @@ export type BemParaPendencias = {
     licenca: string | null;
     /** null = ninguém informou se tem ou não. */
     temMonitor: boolean | null;
+    /** O monitor usa o patrimônio do computador: não se cobra cadastro nem número dele. */
+    monitorMesmoPatrimonio: boolean;
     monitores: { monitorId: string | null; valorOriginal: string | null }[];
   };
 };
@@ -61,7 +65,7 @@ export type Pendencia = {
 const ehMonitor = (b: BemParaPendencias) => b.tipo === "monitor";
 const ativo = (b: BemParaPendencias) => b.status !== "baixado";
 /** Valores da coluna Monitor que dizem "tem monitor, mas não sei qual". */
-const ehMonitorSemNumero = (v: string) => v === "X" || v === "x" || /^sem patrimonio\.?$/.test(normalizarTexto(v));
+export const ehMonitorSemNumero = (v: string) => !v || v === "X" || v === "x" || /^sem patrimonio\.?$/.test(normalizarTexto(v));
 
 function chave(tipo: TipoPendencia, ...partes: (string | undefined)[]) {
   return [tipo, ...partes.map((p) => p ?? "")].join(":");
@@ -83,6 +87,8 @@ export function detectarPendencias(bens: BemParaPendencias[]): Pendencia[] {
   // 1. Mesmo número em mais de um bem.
   for (const [numero, lista] of porNumero) {
     if (lista.length < 2) continue;
+    // Computador e monitor que dividem o patrimônio de propósito.
+    if (lista.length === 2 && lista.some((b) => b.computador?.monitorMesmoPatrimonio) && lista.some(ehMonitor)) continue;
     pendencias.push({
       tipo: "numero_repetido",
       chave: chave("numero_repetido", numero),
@@ -136,8 +142,8 @@ export function detectarPendencias(bens: BemParaPendencias[]): Pendencia[] {
       });
     }
 
-    // 3. Sem nenhum número.
-    if (!b.numeros.some((n) => n.tipo === "principal")) {
+    // 3. Sem número, e ninguém confirmou que não tem.
+    if (!b.semPatrimonio && !b.numeros.some((n) => n.tipo === "principal")) {
       pendencias.push({
         tipo: "sem_patrimonio",
         chave: chave("sem_patrimonio", b.id),
@@ -185,13 +191,13 @@ export function detectarPendencias(bens: BemParaPendencias[]): Pendencia[] {
     }
     if (pc.monitores.length === 0 && pc.temMonitor === null) {
       falta("computador_monitor_nao_informado", `${b.rotulo}: não foi informado se tem monitor secundário.`);
-    } else if (pc.monitores.length === 0 && pc.temMonitor) {
+    } else if (pc.monitores.length === 0 && pc.temMonitor && !pc.monitorMesmoPatrimonio) {
       falta("computador_sem_monitor", `${b.rotulo} tem monitor secundário, mas ele não foi cadastrado.`);
     }
     for (const m of pc.monitores) {
       if (m.monitorId) continue;
       const valor = (m.valorOriginal ?? "").trim();
-      if (!valor || ehMonitorSemNumero(valor)) {
+      if (ehMonitorSemNumero(valor)) {
         pendencias.push({
           tipo: "monitor_nao_identificado",
           chave: chave("monitor_nao_identificado", b.id, valor),

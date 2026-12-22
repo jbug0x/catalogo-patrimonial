@@ -14,16 +14,16 @@ Sistema web, pensado para celular, de controle e vistoria do patrimônio de TI d
 
 Falta de dado ou conflito **nunca impede salvar**: o bem é gravado e fica sinalizado. As pendências são recalculadas a cada tela, então somem sozinhas quando o bem é corrigido.
 
-- **Todo bem** precisa de: número de patrimônio, setor, local e estado de conservação.
+- **Todo bem** precisa de: número de patrimônio, setor, local e estado de conservação. Se o bem não tem número, marque **Este bem não tem patrimônio** no cadastro e ele deixa de ser cobrado.
 - **Monitor** precisa também de: número de série (ou outro código).
-- **Computador** precisa também de: número de série (outro código não basta), dizer se tem monitor secundário e, se tiver, o monitor cadastrado e vinculado. Se está na rede, também a licença.
+- **Computador** precisa também de: número de série (outro código não basta), dizer se tem monitor secundário e, se tiver, o monitor cadastrado e vinculado, ou a resposta **Sim, com o mesmo patrimônio do computador**, que dispensa cadastrar o monitor. Se está na rede, também a licença.
 - **Conflitos:** patrimônio ou série repetidos, número fora do padrão, monitor não encontrado, ambíguo ou ligado a vários computadores.
 - O que faz um bem seguir as regras de computador ou de monitor é o **tipo da categoria** (`Admin > Categorias`), não o nome.
 - Cadastrar um monitor liga-o sozinho aos computadores que já citavam o número dele.
 
 ### Preencher vários de uma vez
 
-Em **Bens** e em **Pendências** (setor, local, conservação e monitor secundário), marque os bens, ou todos os do filtro, e use **Preencher**. Por padrão só completa o que está em branco; para trocar o que já existe, marque "Substituir". Cada bem alterado ganha o próprio registro no histórico.
+Em **Bens** e em **Pendências** (patrimônio, setor, local, conservação e monitor secundário), marque os bens, ou todos os do filtro, e use **Preencher**. Por padrão só completa o que está em branco; para trocar o que já existe, marque "Substituir". Cada bem alterado ganha o próprio registro no histórico.
 
 ## Resumo
 

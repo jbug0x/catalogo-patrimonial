@@ -27,6 +27,7 @@ export type InicialBem = {
 export type BemParaEdicao = {
   id: string;
   numeroPrincipal: string;
+  semPatrimonio: boolean;
   numerosSecundarios: string[];
   descricao: string;
   categoriaId: string | null;
@@ -37,7 +38,7 @@ export type BemParaEdicao = {
   conservacao: DadosBem["conservacao"] | null;
   status: DadosBem["status"];
   observacao: string | null;
-  computador: { nomeRede: string | null; licenca: string | null; guiche: string | null; temMonitor: boolean | null; monitores: string[] } | null;
+  computador: { nomeRede: string | null; licenca: string | null; guiche: string | null; temMonitor: boolean | null; monitorMesmoPatrimonio: boolean; monitores: string[] } | null;
   fotos: { chave: string; chaveMiniatura: string }[];
 };
 
@@ -64,10 +65,11 @@ export function FormBem({
   const [categoriaId, setCategoriaId] = useState(bem?.categoriaId ?? inicial?.categoriaId ?? "");
   const [origem, setOrigem] = useState<OrigemBem>(bem?.origem ?? "procon");
   const [principal, setPrincipal] = useState(bem?.numeroPrincipal ?? inicial?.numeroPrincipal ?? "");
+  const [semPatrimonio, setSemPatrimonio] = useState(bem?.semPatrimonio ?? false);
   const [localId, setLocalId] = useState(inicial?.localId ?? "");
   const [setorId, setSetorId] = useState(inicial?.setorId ?? "");
-  const [temMonitor, setTemMonitor] = useState<"" | "sim" | "nao">(
-    bem?.computador?.temMonitor == null ? "" : bem.computador.temMonitor ? "sim" : "nao",
+  const [temMonitor, setTemMonitor] = useState<"" | "sim" | "nao" | "mesmo">(
+    bem?.computador?.temMonitor == null ? "" : !bem.computador.temMonitor ? "nao" : bem.computador.monitorMesmoPatrimonio ? "mesmo" : "sim",
   );
   const [fotos, setFotos] = useState<FotoNoForm[]>(
     () => bem?.fotos.map((f) => ({ tipo: "salva", ...f, preview: `/${f.chaveMiniatura}` })) ?? [],
@@ -99,7 +101,7 @@ export function FormBem({
 
   const tipo = categorias.find((c) => c.id === categoriaId)?.tipo;
   const ehPc = tipo === "computador";
-  const formato = principal.trim() ? classificarNumero(principal.trim(), origem) : null;
+  const formato = principal.trim() && !semPatrimonio ? classificarNumero(principal.trim(), origem) : null;
   const ocupado = fase !== "ocioso";
 
   function adicionarArquivos(lista: FileList | null) {
@@ -158,7 +160,8 @@ export function FormBem({
     }
 
     const dados: DadosBem = {
-      numeroPrincipal: principal,
+      numeroPrincipal: semPatrimonio ? "" : principal,
+      semPatrimonio,
       numerosSecundarios: txt("numerosSecundarios"),
       descricao: txt("descricao"),
       categoriaId,
@@ -172,7 +175,7 @@ export function FormBem({
       setorId: bem ? "" : setorId,
       observacao: txt("observacao"),
       computador: ehPc
-        ? { nomeRede: txt("nomeRede"), licenca: txt("licenca"), guiche: txt("guiche"), temMonitor, monitores: temMonitor === "nao" ? "" : txt("monitores") }
+        ? { nomeRede: txt("nomeRede"), licenca: txt("licenca"), guiche: txt("guiche"), temMonitor, monitores: temMonitor === "nao" || temMonitor === "mesmo" ? "" : txt("monitores") }
         : null,
       fotos: fotosFinais.flatMap((f) => (f.tipo === "salva" ? [{ chave: f.chave, chaveMiniatura: f.chaveMiniatura }] : [])),
       monitorDe: inicial?.monitorDe,
@@ -196,17 +199,21 @@ export function FormBem({
       <Cartao className="space-y-4">
         <div className="grid gap-4 sm:grid-cols-2">
           <Campo
-            rotulo="Nº de patrimônio" pendente
+            rotulo="Nº de patrimônio"
+            pendente={!semPatrimonio}
             htmlFor="numeroPrincipal"
             dica={
-              formato
-                ? FORMATOS[formato]
-                : "Em branco se o bem não tem número: fica pendente e identificado pelo código interno."
+              semPatrimonio
+                ? "O bem fica identificado pelo código interno, sem pendência."
+                : formato
+                  ? FORMATOS[formato]
+                  : "Se não souber agora, deixe em branco: fica pendente."
             }
           >
             <Input
               id="numeroPrincipal"
-              value={principal}
+              value={semPatrimonio ? "" : principal}
+              disabled={semPatrimonio}
               onChange={(e) => setPrincipal(e.target.value)}
               autoComplete="off"
               autoCapitalize="characters"
@@ -215,6 +222,15 @@ export function FormBem({
               maxLength={40}
               className={formato === "fora_padrao" ? "border-amber-500" : undefined}
             />
+            <label className="flex cursor-pointer items-center gap-2 py-1 text-sm text-slate-700">
+              <input
+                type="checkbox"
+                checked={semPatrimonio}
+                onChange={(e) => setSemPatrimonio(e.target.checked)}
+                className="size-5 accent-blue-700"
+              />
+              Este bem não tem patrimônio
+            </label>
           </Campo>
           <Campo rotulo="Outros números ou códigos" htmlFor="numerosSecundarios" dica="Um por linha. Servem no lugar da série quando o bem não tem uma.">
             <Textarea
@@ -332,7 +348,8 @@ export function FormBem({
           <Campo rotulo="Tem monitor secundário?" pendente htmlFor="temMonitor">
             <Select id="temMonitor" value={temMonitor} onChange={(e) => setTemMonitor(e.target.value as typeof temMonitor)}>
               <option value="">(escolha)</option>
-              <option value="sim">Sim</option>
+              <option value="sim">Sim, com patrimônio próprio</option>
+              <option value="mesmo">Sim, com o mesmo patrimônio do computador</option>
               <option value="nao">Não</option>
             </Select>
           </Campo>

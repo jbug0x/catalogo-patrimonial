@@ -29,6 +29,20 @@
       "when": 1797945271534,
       "tag": "0003_importacao_por_tabela",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1797947048618,
+      "tag": "0004_sem_patrimonio",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1797947376561,
+      "tag": "0005_monitor_mesmo_patrimonio",
+      "breakpoints": true
     }
   ]
 }
