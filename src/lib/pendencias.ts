@@ -31,7 +31,7 @@ export const TIPOS_PENDENCIA = {
   serie_repetida: "Número de série repetido",
   numero_fora_padrao: "Número fora do padrão",
   sem_patrimonio: "Sem número de patrimônio",
-  sem_serie: "Sem número de série ou outro código",
+  sem_serie: "Monitor sem número de série ou outro código",
   sem_setor: "Sem setor",
   sem_localizacao: "Sem localização",
   sem_conservacao: "Sem estado de conservação",
@@ -158,8 +158,8 @@ export function detectarPendencias(bens: BemParaPendencias[]): Pendencia[] {
 
     if (!b.temSetor) falta("sem_setor", `${descreverBem(b)} não tem setor.`);
     if (!b.temConservacao) falta("sem_conservacao", `${descreverBem(b)} não tem estado de conservação.`);
-    // Além do patrimônio, um segundo identificador: a série ou outro número. Computador exige a série (abaixo).
-    if (b.tipo !== "computador" && !b.numSerie && !b.numeros.some((n) => n.tipo === "secundario")) {
+    // Só monitor e computador precisam de série. No monitor, outro número também serve; no computador, não (abaixo).
+    if (ehMonitor(b) && !b.numSerie && !b.numeros.some((n) => n.tipo === "secundario")) {
       falta("sem_serie", `${descreverBem(b)} não tem número de série nem outro código.`);
     }
 
