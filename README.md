@@ -14,7 +14,8 @@ Sistema web, pensado para celular, de controle e vistoria do patrimônio de TI d
 
 Falta de dado ou conflito **nunca impede salvar**: o bem é gravado e fica sinalizado. As pendências são recalculadas a cada tela, então somem sozinhas quando o bem é corrigido.
 
-- **Todo bem** precisa de: número de patrimônio, número de série (ou outro código), setor, local e estado de conservação.
+- **Todo bem** precisa de: número de patrimônio, setor, local e estado de conservação.
+- **Monitor** precisa também de: número de série (ou outro código).
 - **Computador** precisa também de: número de série (outro código não basta), dizer se tem monitor secundário e, se tiver, o monitor cadastrado e vinculado. Se está na rede, também a licença.
 - **Conflitos:** patrimônio ou série repetidos, número fora do padrão, monitor não encontrado, ambíguo ou ligado a vários computadores.
 - O que faz um bem seguir as regras de computador ou de monitor é o **tipo da categoria** (`Admin > Categorias`), não o nome.

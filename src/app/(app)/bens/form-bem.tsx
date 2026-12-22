@@ -97,7 +97,8 @@ export function FormBem({
     if (erro?.erro) caixaErro.current?.scrollIntoView({ behavior: "smooth", block: "center" });
   }, [erro]);
 
-  const ehPc = categorias.find((c) => c.id === categoriaId)?.tipo === "computador";
+  const tipo = categorias.find((c) => c.id === categoriaId)?.tipo;
+  const ehPc = tipo === "computador";
   const formato = principal.trim() ? classificarNumero(principal.trim(), origem) : null;
   const ocupado = fase !== "ocioso";
 
@@ -239,7 +240,7 @@ export function FormBem({
               ))}
             </Select>
           </Campo>
-          <Campo rotulo="Nº de série" pendente htmlFor="numSerie">
+          <Campo rotulo="Nº de série" pendente={ehPc || tipo === "monitor"} htmlFor="numSerie">
             <Input id="numSerie" name="numSerie" defaultValue={bem?.numSerie ?? ""} autoComplete="off" autoCapitalize="characters" maxLength={120} />
           </Campo>
           <Campo rotulo="Marca" htmlFor="marca">

@@ -34,16 +34,22 @@ describe("regras de pendência", () => {
 
   it("aponta cada dado obrigatório que falta", () => {
     expect(tipos(completo({ numeros: [], numSerie: null, temSetor: false, temLocal: false, temConservacao: false })).sort()).toEqual(
-      ["sem_conservacao", "sem_localizacao", "sem_patrimonio", "sem_serie", "sem_setor"],
+      ["sem_conservacao", "sem_localizacao", "sem_patrimonio", "sem_setor"],
     );
   });
 
-  it("outro código vale no lugar da série, mas não no computador", () => {
+  it("só cobra série de computador e monitor", () => {
+    expect(tipos(completo({ numSerie: null }))).toEqual([]);
+    expect(tipos(completo({ tipo: "monitor", numSerie: null }))).toEqual(["sem_serie"]);
+    expect(tipos(pc({}, { numSerie: null }))).toEqual(["computador_sem_serie"]);
+  });
+
+  it("outro código vale no lugar da série do monitor, mas não do computador", () => {
     const numeros: BemParaPendencias["numeros"] = [
       { numero: "77000000090001", tipo: "principal", formato: "padrao" },
       { numero: "009901", tipo: "secundario", formato: "antigo" },
     ];
-    expect(tipos(completo({ numSerie: null, numeros }))).toEqual([]);
+    expect(tipos(completo({ tipo: "monitor", numSerie: null, numeros }))).toEqual([]);
     expect(tipos(pc({}, { numSerie: null, numeros }))).toEqual(["computador_sem_serie"]);
   });
 
