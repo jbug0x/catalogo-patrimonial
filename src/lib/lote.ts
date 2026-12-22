@@ -12,9 +12,10 @@ import {
   movimentacoes,
   setores,
   type Conservacao,
+  type StatusBem,
 } from "@/db/schema";
 import { registrarAuditoria, type RegistroAuditoria } from "./auditoria";
-import { gravarResposta, rotuloConservacao, rotuloMonitor, type RespostaMonitor } from "./bens";
+import { gravarResposta, rotuloConservacao, rotuloMonitor, rotuloStatus, type RespostaMonitor } from "./bens";
 import { ehMonitorSemNumero } from "./pendencias";
 
 export type MudancasLote = {
@@ -22,6 +23,8 @@ export type MudancasLote = {
   localId: string | null;
   setorId: string | null;
   conservacao: Conservacao | null;
+  /** Todo bem tem status: quando informado, troca sempre, mesmo com `soVazios`. */
+  status: StatusBem | null;
   /**
    * Só vale para computadores; os que já têm monitor informado nunca são alterados.
    * "mesmo" e "sem" (patrimônio do computador, ou nenhum) também resolvem os citados sem número ("X").
@@ -56,7 +59,7 @@ export async function aplicarLote(
 
     // Trava as linhas: o "antes" do histórico é exatamente o que foi substituído.
     const atuais = await tx
-      .select({ id: bens.id, localId: bens.localId, setorId: bens.setorId, conservacao: bens.conservacao, semPatrimonio: bens.semPatrimonio, categoriaId: bens.categoriaId })
+      .select({ id: bens.id, localId: bens.localId, setorId: bens.setorId, conservacao: bens.conservacao, status: bens.status, semPatrimonio: bens.semPatrimonio, categoriaId: bens.categoriaId })
       .from(bens)
       .where(inArray(bens.id, ids))
       .orderBy(bens.id)
@@ -66,6 +69,8 @@ export async function aplicarLote(
     const comLocal = atuais.filter((b) => muda(b.localId, m.localId));
     const comSetor = atuais.filter((b) => muda(b.setorId, m.setorId));
     const comConservacao = atuais.filter((b) => muda(b.conservacao, m.conservacao));
+    const novoStatus = m.status;
+    const comStatus = novoStatus ? atuais.filter((b) => b.status !== novoStatus) : [];
 
     let semNumero: { id: string }[] = [];
     if (m.semPatrimonio && atuais.length) {
@@ -138,6 +143,7 @@ export async function aplicarLote(
     await atualizar(comLocal, { localId: m.localId });
     await atualizar(comSetor, { setorId: m.setorId });
     await atualizar(comConservacao, { conservacao: m.conservacao });
+    if (novoStatus) await atualizar(comStatus, { status: novoStatus });
     await atualizar(semNumero, { semPatrimonio: true });
     await atualizar(comMonitor, {});
     for (const lote of emLotes(comMonitor)) {
@@ -185,6 +191,9 @@ export async function aplicarLote(
       editados.set(id, e);
     };
     for (const b of comConservacao) anotar(b.id, "Conservação", rotuloConservacao(b.conservacao), rotuloConservacao(m.conservacao));
+    if (novoStatus) {
+      for (const b of comStatus) anotar(b.id, "Status", rotuloStatus(b.status).rotulo, rotuloStatus(novoStatus).rotulo);
+    }
     for (const b of semNumero) anotar(b.id, "Sem patrimônio", null, "Sim");
     for (const b of comMonitor) anotar(b.id, "Tem monitor secundário", b.antes, rotuloMonitor(doMonitor));
     for (const [id, e] of editados) registros.push({ ...comum, entidadeId: id, acao: "editar", ...e });

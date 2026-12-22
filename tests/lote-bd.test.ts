@@ -12,7 +12,7 @@ describe.skipIf(!url)("preenchimento em lote", () => {
   const n = Date.now();
   let usuarioId: string, catPc: string, catGeral: string, l1: string, l2: string, s1: string;
   let vazio: string, cheio: string, pc: string, pcComMonitor: string;
-  const nada: MudancasLote = { localId: null, setorId: null, conservacao: null, temMonitor: null, semPatrimonio: false, motivo: "Lote", soVazios: true };
+  const nada: MudancasLote = { localId: null, setorId: null, conservacao: null, status: null, temMonitor: null, semPatrimonio: false, motivo: "Lote", soVazios: true };
   const aplicar = (ids: string[], m: Partial<MudancasLote>) => aplicarLote(bd, ids, { ...nada, ...m }, { usuarioId, ip: null });
   const ler = async (id: string) => (await bd.select().from(bens).where(eq(bens.id, id)))[0];
   const movs = (id: string) => bd.select().from(movimentacoes).where(eq(movimentacoes.bemId, id));
@@ -70,6 +70,17 @@ describe.skipIf(!url)("preenchimento em lote", () => {
     const [a] = await bd.select().from(auditoria).where(and(eq(auditoria.entidadeId, cheio), eq(auditoria.acao, "editar")));
     expect(a).toMatchObject({ usuarioId, antes: { Conservação: "Ruim" }, depois: { Conservação: "Ótimo" } });
     expect(await movs(cheio)).toEqual([]); // conservação não é movimentação
+  });
+
+  it("status: troca mesmo sem Substituir, com histórico, e não mexe no resto", async () => {
+    await bd.update(bens).set({ status: "guardado" }).where(eq(bens.id, vazio));
+    expect(await aplicar([vazio, cheio, pc], { status: "guardado" })).toEqual({ alterados: 2, iguais: 1 });
+    expect(await ler(cheio)).toMatchObject({ status: "guardado", localId: l1, conservacao: "ruim", atualizadoPor: usuarioId });
+    const [a] = await bd.select().from(auditoria).where(eq(auditoria.entidadeId, cheio));
+    expect(a).toMatchObject({ acao: "editar", antes: { Status: "Ativo" }, depois: { Status: "Guardado" } });
+    expect(await movs(cheio)).toEqual([]);
+    await aplicar([cheio], { conservacao: "bom", soVazios: false });
+    expect((await ler(cheio)).status).toBe("guardado");
   });
 
   it("monitor: vale só para computador e nunca mexe em quem já tem monitor citado", async () => {

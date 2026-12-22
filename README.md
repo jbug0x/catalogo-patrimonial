@@ -26,7 +26,7 @@ Falta de dado ou conflito **nunca impede salvar**: o bem é gravado e fica sinal
 
 ### Preencher vários de uma vez
 
-Em **Bens** e em **Pendências** (patrimônio, setor, local, conservação e monitor secundário), marque os bens, ou todos os do filtro, e use **Preencher**. Por padrão só completa o que está em branco; para trocar o que já existe, marque "Substituir". Cada bem alterado ganha o próprio registro no histórico.
+Em **Bens** e em **Pendências** (patrimônio, setor, local, conservação e monitor secundário), marque os bens, ou todos os do filtro, e use **Preencher**. Por padrão só completa o que está em branco; para trocar o que já existe, marque "Substituir". Em **Bens**, também dá para trocar o status; como todo bem já tem um, ele muda sempre que for escolhido. Cada bem alterado ganha o próprio registro no histórico.
 
 ## Resumo
 
