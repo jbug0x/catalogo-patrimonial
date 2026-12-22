@@ -10,6 +10,7 @@ const completo = (extra: Partial<BemParaPendencias> = {}): BemParaPendencias => 
   origem: "procon",
   status: "ativo",
   numSerie: "S1",
+  semPatrimonio: false,
   temLocal: true,
   temSetor: true,
   temConservacao: true,
@@ -21,7 +22,7 @@ const pc = (c: Partial<NonNullable<BemParaPendencias["computador"]>> = {}, extra
   completo({
     tipo: "computador",
     categoria: "Desktop",
-    computador: { nomeRede: "PC", licenca: "x", temMonitor: false, monitores: [], ...c },
+    computador: { nomeRede: "PC", licenca: "x", temMonitor: false, monitorMesmoPatrimonio: false, monitores: [], ...c },
     ...extra,
   });
 const tipos = (...bens: BemParaPendencias[]) => detectarPendencias(bens).map((p) => p.tipo);
@@ -36,6 +37,20 @@ describe("regras de pendência", () => {
     expect(tipos(completo({ numeros: [], numSerie: null, temSetor: false, temLocal: false, temConservacao: false })).sort()).toEqual(
       ["sem_conservacao", "sem_localizacao", "sem_patrimonio", "sem_setor"],
     );
+  });
+
+  it("bem marcado como sem patrimônio não é cobrado", () => {
+    expect(tipos(completo({ numeros: [] }))).toEqual(["sem_patrimonio"]);
+    expect(tipos(completo({ numeros: [], semPatrimonio: true }))).toEqual([]);
+  });
+
+  it("monitor com o mesmo patrimônio do computador não é cobrado nem conta como repetido", () => {
+    const comMesmo = pc({ temMonitor: true, monitorMesmoPatrimonio: true });
+    const monitor = (id: string) => completo({ id, tipo: "monitor", numSerie: id });
+    expect(tipos(comMesmo)).toEqual([]);
+    expect(tipos(comMesmo, monitor("m1"))).toEqual([]);
+    expect(tipos(comMesmo, monitor("m1"), monitor("m2"))).toEqual(["numero_repetido"]);
+    expect(tipos(pc(), monitor("m1"))).toEqual(["numero_repetido"]);
   });
 
   it("só cobra série de computador e monitor", () => {

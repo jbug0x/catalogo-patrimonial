@@ -6,10 +6,10 @@ import { gerarExcelResumo } from "@/lib/resumo-excel";
 
 let n = 0;
 const bem = (v: Partial<LinhaResumo> = {}): LinhaResumo => ({
-  id: `b${++n}`, codigo: `BEM-${n}`, numero: null, outrosNumeros: null, descricao: "Item",
+  id: `b${++n}`, codigo: `BEM-${n}`, numero: null, semPatrimonio: false, outrosNumeros: null, descricao: "Item",
   categoriaId: "c1", categoria: "Rede", tipo: "geral", marca: null, modelo: null, numSerie: null,
   setorId: null, setor: null, localId: null, local: null, conservacao: null, status: "ativo", origem: "procon",
-  observacao: null, nomeRede: null, licenca: null, guiche: null, temMonitor: null, ...v,
+  observacao: null, nomeRede: null, licenca: null, guiche: null, temMonitor: null, monitorMesmoPatrimonio: false, ...v,
 });
 const pc = (v: Partial<LinhaResumo> = {}) => bem({ categoriaId: "c2", categoria: "Computadores", tipo: "computador", ...v });
 const pend = (tipo: Pendencia["tipo"], ...bemIds: string[]): Pendencia => ({ tipo, chave: tipo + bemIds, descricao: "x", bemIds });
@@ -25,7 +25,7 @@ const r = calcularResumo(linhas, pendencias);
 
 describe("resumo", () => {
   it("conta o geral, e um bem com várias pendências conta uma vez", () => {
-    expect(r.geral).toMatchObject({ total: 5, semConservacao: 3, emManutencao: 1, semPatrimonio: 1, comPendencia: 2 });
+    expect(r.geral).toMatchObject({ total: 5, semConservacao: 3, emManutencao: 1, semPatrimonio: 4, comPendencia: 2 });
     expect(r.geral.conservacao).toMatchObject({ bom: 1, otimo: 1, ruim: 0 });
   });
 

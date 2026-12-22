@@ -15,10 +15,13 @@ const POR_PAGINA = 50;
 
 /** Pendências que dá para resolver em lote, com o campo que as resolve primeiro. */
 const CAMPOS_EM_LOTE: Partial<Record<TipoPendencia, CampoLote[]>> = {
+  sem_patrimonio: ["semPatrimonio"],
   sem_setor: ["setor", "local", "conservacao"],
   sem_localizacao: ["local", "setor", "conservacao"],
   sem_conservacao: ["conservacao", "setor", "local"],
   computador_monitor_nao_informado: ["temMonitor"],
+  computador_sem_monitor: ["temMonitor"],
+  monitor_nao_identificado: ["temMonitor"],
 };
 
 export default async function PaginaPendencias({ searchParams }: PageProps<"/pendencias">) {

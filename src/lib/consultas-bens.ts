@@ -126,6 +126,7 @@ export async function listarBens(f: FiltrosBens, pagina: number) {
         setor: setores.nome,
         nomeRede: computadores.nomeRede,
         numero: principal,
+        semPatrimonio: bens.semPatrimonio,
         miniatura: sql<string | null>`(select ${fotosBem.chaveMiniatura} from ${fotosBem}
           where ${fotosBem.bemId} = ${bens.id} order by ${fotosBem.criadoEm} limit 1)`,
       })
@@ -173,6 +174,7 @@ export async function linhasDoResumo(f: FiltrosBens): Promise<LinhaResumo[]> {
       id: bens.id,
       codigo: bens.codigo,
       numero: principal,
+      semPatrimonio: bens.semPatrimonio,
       outrosNumeros: sql<string | null>`(select string_agg(${bemNumeros.numero}, ' / ' order by ${bemNumeros.criadoEm}, ${bemNumeros.numero})
         from ${bemNumeros} where ${bemNumeros.bemId} = ${bens.id} and ${bemNumeros.tipo} = 'secundario')`,
       descricao: bens.descricao,
@@ -195,6 +197,7 @@ export async function linhasDoResumo(f: FiltrosBens): Promise<LinhaResumo[]> {
       guiche: computadores.guiche,
       temMonitor: sql<boolean | null>`case when exists (select 1 from ${computadorMonitores}
         where ${computadorMonitores.computadorId} = ${bens.id}) then true else ${computadores.temMonitor} end`,
+      monitorMesmoPatrimonio: sql<boolean>`coalesce(${computadores.monitorMesmoPatrimonio}, false)`,
     })
     .from(bens)
     .leftJoin(categorias, eq(categorias.id, bens.categoriaId))
@@ -238,6 +241,7 @@ export async function obterBem(id: string) {
       marca: bens.marca,
       modelo: bens.modelo,
       numSerie: bens.numSerie,
+      semPatrimonio: bens.semPatrimonio,
       origem: bens.origem,
       conservacao: bens.conservacao,
       status: bens.status,
@@ -348,7 +352,7 @@ export async function obterBem(id: string) {
     computador: computador[0]
       ? { ...computador[0], monitores }
       : bem.tipo === "computador"
-        ? { bemId: id, nomeRede: null, licenca: null, guiche: null, temMonitor: null, monitores }
+        ? { bemId: id, nomeRede: null, licenca: null, guiche: null, temMonitor: null, monitorMesmoPatrimonio: false, monitores }
         : null,
     usadoPor,
     fotos,

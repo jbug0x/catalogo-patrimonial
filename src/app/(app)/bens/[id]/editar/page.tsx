@@ -37,6 +37,7 @@ export default async function PaginaEditarBem({ params }: PageProps<"/bens/[id]/
         bem={{
           id: bem.id,
           numeroPrincipal: bem.numeros.find((n) => n.tipo === "principal")?.numero ?? "",
+          semPatrimonio: bem.semPatrimonio,
           numerosSecundarios: bem.numeros.filter((n) => n.tipo === "secundario").map((n) => n.numero),
           descricao: bem.descricao,
           categoriaId: bem.categoriaId,
@@ -52,6 +53,7 @@ export default async function PaginaEditarBem({ params }: PageProps<"/bens/[id]/
             licenca: pc.licenca,
             guiche: pc.guiche,
             temMonitor: pc.temMonitor,
+            monitorMesmoPatrimonio: pc.monitorMesmoPatrimonio,
             monitores: pc.monitores.map((m) => (m.monitorId ? (m.numero ?? m.codigo) : m.valorOriginal) ?? "").filter(Boolean),
           },
           fotos: bem.fotos,

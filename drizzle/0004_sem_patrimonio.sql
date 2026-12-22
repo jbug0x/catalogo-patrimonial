@@ -1,0 +1,1 @@
+ALTER TABLE "bens" ADD COLUMN "sem_patrimonio" boolean DEFAULT false NOT NULL;

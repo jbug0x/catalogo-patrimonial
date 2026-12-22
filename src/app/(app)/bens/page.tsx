@@ -64,7 +64,12 @@ export default async function PaginaBens({ searchParams }: PageProps<"/bens">) {
                 )}
                 <div className="min-w-0 flex-1">
                   <p className="truncate font-medium text-slate-900">
-                    {b.numero ?? <span className="text-amber-700">Sem patrimônio</span>}
+                    {b.numero ??
+                      (b.semPatrimonio ? (
+                        <span className="text-slate-500">Sem patrimônio</span>
+                      ) : (
+                        <span className="text-amber-700">Patrimônio não informado</span>
+                      ))}
                     <span className="ml-2 text-xs font-normal text-slate-400">{b.codigo}</span>
                   </p>
                   <p className="truncate text-sm text-slate-700">
