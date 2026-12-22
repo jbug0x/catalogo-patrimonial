@@ -1,6 +1,6 @@
 import Link from "next/link";
-import { NavRodape, NavTopo, type ItemNav } from "@/components/navegacao";
-import { classesBotao } from "@/components/ui";
+import { Cabecalho, NomeDoSistema, Rodape } from "@/components/cabecalho";
+import { NavPrincipal, NavRodape, type ItemNav } from "@/components/navegacao";
 import { exigirUsuario } from "@/lib/auth";
 import { sair } from "../login/actions";
 
@@ -25,40 +25,43 @@ export default async function LayoutApp({ children }: LayoutProps<"/">) {
   ];
 
   return (
-    <div className="min-h-dvh pb-20 sm:pb-0">
-      <header className="sticky top-0 z-10 border-b border-slate-200 bg-white/95 backdrop-blur">
-        <div className="mx-auto flex h-14 max-w-5xl items-center gap-4 px-4">
-          <Link href="/" className="flex items-center gap-2 font-semibold text-slate-900">
-            <span className="flex size-8 items-center justify-center rounded-lg bg-blue-700 text-xs font-bold text-white">
-              PG
-            </span>
-            <span className="hidden lg:inline">Patrimônio GTI/NUINF</span>
+    <div className="flex min-h-dvh flex-col pb-16 sm:pb-0">
+      <Cabecalho>
+        <Link href="/" className="rounded focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white">
+          <NomeDoSistema />
+        </Link>
+        <form action="/bens" role="search" className="ml-auto hidden md:block">
+          <input
+            name="q"
+            type="search"
+            placeholder="Buscar bem…"
+            aria-label="Busca global"
+            className="w-40 rounded-[10px] border border-transparent lg:w-56 bg-white px-3 py-1.5 text-sm text-slate-900 placeholder:text-slate-500 focus:outline-3 focus:outline-blue-300"
+          />
+        </form>
+        <div className="ml-auto flex min-w-0 items-center gap-3 md:ml-0">
+          <Link href="/conta" title="Minha conta" className="truncate py-2 text-sm underline decoration-blue-300 underline-offset-4 hover:decoration-white">
+            {usuario.nome}
           </Link>
-          <NavTopo itens={itens} />
-          <form action="/bens" role="search" className="ml-auto hidden md:block">
-            <input
-              name="q"
-              type="search"
-              placeholder="Buscar bem…"
-              aria-label="Busca global"
-              className="w-56 rounded-lg border border-slate-300 bg-slate-50 px-3 py-1.5 text-sm focus:border-blue-600 focus:bg-white focus:outline-none"
-            />
+          <form action={sair}>
+            <button
+              type="submit"
+              className="rounded-[10px] border border-blue-300 px-3.5 py-1.5 text-sm font-bold hover:bg-blue-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+            >
+              Sair
+            </button>
           </form>
-          <div className="ml-auto flex items-center gap-3 md:ml-0">
-            <Link href="/conta" title="Minha conta" className="max-w-[40vw] truncate py-2 text-sm text-slate-600 underline decoration-slate-300 underline-offset-4 hover:text-slate-900">
-              {usuario.nome}
-            </Link>
-            <form action={sair}>
-              <button type="submit" className={classesBotao("secundario", true)}>
-                Sair
-              </button>
-            </form>
-          </div>
         </div>
-      </header>
+      </Cabecalho>
 
-      <main className="mx-auto max-w-5xl px-4 py-5 sm:py-8">{children}</main>
+      <div className="flex flex-1 flex-col lg:flex-row">
+        <NavPrincipal itens={itens} />
+        <main className="min-w-0 flex-1 px-4 py-5 sm:px-8 sm:py-8">
+          <div className="mx-auto max-w-5xl">{children}</div>
+        </main>
+      </div>
 
+      <Rodape />
       <NavRodape itens={itens} />
     </div>
   );

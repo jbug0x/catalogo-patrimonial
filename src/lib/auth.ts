@@ -6,8 +6,8 @@ import { redirect } from "next/navigation";
 import { cache } from "react";
 import { db } from "@/db";
 import { sessoes, usuarios, type Perfil } from "@/db/schema";
+import { COOKIE_SESSAO } from "./cookie-sessao";
 
-export const COOKIE_SESSAO = "sessao";
 const DURACAO_SESSAO_MS = 30 * 24 * 60 * 60 * 1000; // 30 dias
 
 export type UsuarioAtual = {

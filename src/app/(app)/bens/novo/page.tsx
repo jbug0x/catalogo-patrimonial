@@ -5,6 +5,7 @@ import { Titulo } from "@/components/ui";
 import { exigirEditor } from "@/lib/auth";
 import { licencasUsadas, obterBem, opcoesDeCadastro } from "@/lib/consultas-bens";
 import { ehSemPatrimonio } from "@/lib/patrimonio";
+import { voltarParaPendencias } from "@/lib/voltar";
 import { FormBem, type InicialBem } from "../form-bem";
 
 export const metadata: Metadata = { title: "Novo bem" };
@@ -16,6 +17,7 @@ export default async function PaginaNovoBem({ searchParams }: PageProps<"/bens/n
   await exigirEditor();
   const sp = await searchParams;
   const pcId = uuid(sp.monitorDe);
+  const voltar = voltarParaPendencias(sp.voltar);
   const [opcoes, licencas, pc] = await Promise.all([opcoesDeCadastro(), licencasUsadas(), pcId ? obterBem(pcId) : null]);
 
   let inicial: InicialBem | undefined;
@@ -25,6 +27,7 @@ export default async function PaginaNovoBem({ searchParams }: PageProps<"/bens/n
     inicial = {
       // "X" e "SEM PATRIMÔNIO" querem dizer que existe monitor, mas não se sabe o número.
       numeroPrincipal: /^x$/i.test(valor) || ehSemPatrimonio(valor) ? "" : valor,
+      semPatrimonio: pc.computador.monitorSemPatrimonio && (!valor || /^x$/i.test(valor) || ehSemPatrimonio(valor)),
       categoriaId: opcoes.categorias.find((c) => c.tipo === "monitor")?.id,
       localId: pc.localId ?? "",
       setorId: pc.setorId ?? "",
@@ -47,6 +50,7 @@ export default async function PaginaNovoBem({ searchParams }: PageProps<"/bens/n
         setores={opcoes.setores}
         licencas={licencas}
         inicial={inicial}
+        voltar={voltar}
       />
     </div>
   );

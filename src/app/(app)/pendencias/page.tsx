@@ -7,6 +7,7 @@ import { resumirPendencias, TIPOS_PENDENCIA, type TipoPendencia } from "@/lib/pe
 import { painelDePendencias } from "@/lib/pendencias-bd";
 import { opcoesDeCadastro } from "@/lib/consultas-bens";
 import { podeEditar } from "@/lib/perfis";
+import { comVoltar } from "@/lib/voltar";
 import { MarcarBem, SelecaoLote, type CampoLote } from "../bens/selecao-lote";
 
 export const metadata: Metadata = { title: "Pendências" };
@@ -38,10 +39,23 @@ export default async function PaginaPendencias({ searchParams }: PageProps<"/pen
   const editor = podeEditar(usuario.perfil);
   const acao = tipo === "sem_setor" || tipo === "sem_localizacao" ? "mover" : "editar";
 
+  const salvo = typeof sp.salvo === "string" && typeof sp.bem === "string" ? bens.get(sp.bem) : undefined;
+  const restantes = salvo ? (porBem.get(salvo.id)?.length ?? 0) : 0;
+  const aviso = salvo && (
+    <p role="status" className="mb-4 rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-800">
+      Salvo:{" "}
+      <Link href={`/bens/${salvo.id}`} className="font-medium underline">
+        {salvo.codigo} · {salvo.rotulo}
+      </Link>
+      {restantes ? `. Ainda tem ${restantes} ${restantes === 1 ? "pendência" : "pendências"}.` : ". Sem pendências."}
+    </p>
+  );
+
   if (!tipo) {
     return (
       <>
         <Titulo>Pendências</Titulo>
+        {aviso}
         <p className="text-sm text-emerald-700">Nenhuma pendência. Está tudo preenchido e sem conflito.</p>
       </>
     );
@@ -49,10 +63,11 @@ export default async function PaginaPendencias({ searchParams }: PageProps<"/pen
 
   const campos = editor ? CAMPOS_EM_LOTE[tipo] : undefined;
   const opcoes = campos ? await opcoesDeCadastro() : null;
+  const voltar = `/pendencias?tipo=${tipo}${pagina > 1 ? `&pagina=${pagina}` : ""}`;
   const daPagina = doTipo.slice((pagina - 1) * POR_PAGINA, pagina * POR_PAGINA);
   const lista = (
     <Cartao className="p-0 sm:p-0">
-      <h2 className="px-4 pt-4 pb-2 font-medium text-slate-900">
+      <h2 className="px-4 pt-4 pb-2 font-bold text-slate-900">
         {TIPOS_PENDENCIA[tipo]} ({doTipo.length})
       </h2>
       {doTipo.length === 0 && <p className="px-4 pb-4 text-sm text-emerald-700">Nenhuma pendência deste tipo.</p>}
@@ -65,7 +80,7 @@ export default async function PaginaPendencias({ searchParams }: PageProps<"/pen
               {p.sugestao && <p className="text-xs text-blue-800">💡 {p.sugestao}</p>}
               <p className="mt-0.5 flex flex-wrap gap-x-3 text-xs">
                 {[...new Set(p.bemIds)].map((id) => (
-                  <Link key={id} href={`/bens/${id}`} className="text-blue-700 underline">
+                  <Link key={id} href={comVoltar(`/bens/${id}`, voltar)} className="text-blue-700 underline">
                     {bens.get(id)?.numeros.find((n) => n.tipo === "principal")?.numero ?? bens.get(id)?.codigo}
                     {p.bemIds.length > 1 && ` (${bens.get(id)?.codigo})`}
                   </Link>
@@ -73,7 +88,7 @@ export default async function PaginaPendencias({ searchParams }: PageProps<"/pen
               </p>
             </div>
             {editor && (
-              <Link href={`/bens/${p.bemIds[0]}/${acao}`} className={cx(classesBotao("secundario", true), "shrink-0")}>
+              <Link href={comVoltar(`/bens/${p.bemIds[0]}/${acao}`, voltar)} className={cx(classesBotao("secundario", true), "shrink-0")}>
                 {acao === "mover" ? "Informar" : "Corrigir"}
               </Link>
             )}
@@ -111,6 +126,7 @@ export default async function PaginaPendencias({ searchParams }: PageProps<"/pen
       >
         Pendências
       </Titulo>
+      {aviso}
       <div className="grid gap-4 lg:grid-cols-[19rem_1fr] lg:items-start">
         <Cartao className="p-2 sm:p-2">
           <nav aria-label="Tipos de pendência">

@@ -24,7 +24,7 @@ export function ListaPendencias({
           <details key={tipo} className="group px-3 py-2">
             <summary className="flex cursor-pointer list-none items-center gap-2 text-sm select-none">
               <span className="text-slate-400 transition-transform group-open:rotate-90">›</span>
-              <span className="font-medium text-slate-900">{TIPOS_PENDENCIA[tipo]}</span>
+              <span className="font-semibold text-slate-900">{TIPOS_PENDENCIA[tipo]}</span>
               <span className="ml-auto rounded-full bg-amber-100 px-2 text-xs font-semibold text-amber-900">{doTipo.length}</span>
             </summary>
             <ul className="mt-2 space-y-1.5 pb-1 pl-5 text-sm">
@@ -44,7 +44,7 @@ export function ListaPendencias({
                 );
               })}
               {doTipo.length > limitePorTipo && (
-                <li className="text-xs text-slate-500">… e mais {doTipo.length - limitePorTipo}.</li>
+                <li className="text-xs text-slate-600">… e mais {doTipo.length - limitePorTipo}.</li>
               )}
             </ul>
           </details>

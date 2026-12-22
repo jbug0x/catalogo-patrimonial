@@ -198,6 +198,7 @@ export async function linhasDoResumo(f: FiltrosBens): Promise<LinhaResumo[]> {
       temMonitor: sql<boolean | null>`case when exists (select 1 from ${computadorMonitores}
         where ${computadorMonitores.computadorId} = ${bens.id}) then true else ${computadores.temMonitor} end`,
       monitorMesmoPatrimonio: sql<boolean>`coalesce(${computadores.monitorMesmoPatrimonio}, false)`,
+      monitorSemPatrimonio: sql<boolean>`coalesce(${computadores.monitorSemPatrimonio}, false)`,
     })
     .from(bens)
     .leftJoin(categorias, eq(categorias.id, bens.categoriaId))
@@ -352,7 +353,7 @@ export async function obterBem(id: string) {
     computador: computador[0]
       ? { ...computador[0], monitores }
       : bem.tipo === "computador"
-        ? { bemId: id, nomeRede: null, licenca: null, guiche: null, temMonitor: null, monitorMesmoPatrimonio: false, monitores }
+        ? { bemId: id, nomeRede: null, licenca: null, guiche: null, temMonitor: null, monitorMesmoPatrimonio: false, monitorSemPatrimonio: false, monitores }
         : null,
     usadoPor,
     fotos,

@@ -64,7 +64,7 @@ export default async function PaginaInicio() {
         <div className="grid gap-4 sm:grid-cols-2">
           <Cartao>
             <Link href="/bens" className="block">
-              <p className="text-3xl font-semibold text-slate-900 tabular-nums">{total.n.toLocaleString("pt-BR")}</p>
+              <p className="font-display text-4xl font-black text-slate-700">{total.n.toLocaleString("pt-BR")}</p>
               <p className="text-sm text-slate-600">bens cadastrados</p>
             </Link>
             <ul className="mt-3 space-y-1 text-sm">
@@ -91,7 +91,7 @@ export default async function PaginaInicio() {
             </ul>
           </Cartao>
           <Cartao>
-            <h2 className="mb-2 text-sm font-medium text-slate-700">Por categoria</h2>
+            <h2 className="mb-2 text-sm font-bold text-slate-700">Por categoria</h2>
             <ul className="space-y-1 text-sm">
               {porCategoria.map((c) => (
                 <li key={c.id}>

@@ -304,6 +304,7 @@ export function bensDoPlanoParaPendencias(plano: PlanoImportacao): BemParaPenden
       licenca: b.computador.licenca,
       temMonitor: b.computador.temMonitor,
       monitorMesmoPatrimonio: false,
+      monitorSemPatrimonio: false,
       monitores: b.computador.monitores.map((m) => ({ monitorId: m.monitorRef, valorOriginal: m.valorOriginal })),
     },
   }));

@@ -30,7 +30,7 @@ export default async function PaginaUsuarios() {
       <Titulo descricao="Quem pode entrar no sistema. Só o admin cria contas.">Usuários</Titulo>
 
       <div className="grid gap-4 lg:grid-cols-[1fr_22rem]">
-        <Cartao className="p-0 sm:p-0">
+        <Cartao className="self-start p-0 sm:p-0">
           <ul className="divide-y divide-slate-100">
             {lista.map((u) => (
               <li key={u.id}>
@@ -39,11 +39,11 @@ export default async function PaginaUsuarios() {
                   className="flex items-center gap-3 px-4 py-3 hover:bg-slate-50"
                 >
                   <div className="min-w-0 flex-1">
-                    <p className="truncate font-medium text-slate-900">
+                    <p className="truncate font-semibold text-slate-900">
                       {u.nome}
-                      {u.id === admin.id && <span className="text-slate-500"> (você)</span>}
+                      {u.id === admin.id && <span className="text-slate-600"> (você)</span>}
                     </p>
-                    <p className="truncate text-sm text-slate-500">{u.login}</p>
+                    <p className="truncate text-sm text-slate-600">{u.login}</p>
                   </div>
                   <div className="flex shrink-0 gap-1.5">
                     <Selo cor={u.perfil === "administrador" ? "azul" : "cinza"}>{rotuloPerfil(u.perfil)}</Selo>
@@ -57,7 +57,7 @@ export default async function PaginaUsuarios() {
         </Cartao>
 
         <Cartao>
-          <h2 className="mb-3 font-medium text-slate-900">Novo usuário</h2>
+          <h2 className="mb-3 font-bold text-slate-900">Novo usuário</h2>
           <FormAcao action={criarUsuario} limparAoConcluir className="space-y-4">
             <Campo rotulo="Nome" htmlFor="nome">
               <Input id="nome" name="nome" autoComplete="off" required />

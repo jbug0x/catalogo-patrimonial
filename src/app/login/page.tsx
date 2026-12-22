@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
+import { Cabecalho, NomeDoSistema, Rodape } from "@/components/cabecalho";
 import { BotaoEnviar, FormAcao } from "@/components/form-acao";
-import { Campo, Input } from "@/components/ui";
+import { Campo, Cartao, Input, Titulo } from "@/components/ui";
 import { obterUsuarioAtual } from "@/lib/auth";
 import { entrar } from "./actions";
 
@@ -11,19 +12,17 @@ export default async function PaginaLogin() {
   if (await obterUsuarioAtual()) redirect("/");
 
   return (
-    <main className="flex min-h-dvh items-center justify-center px-4 py-10">
-      <div className="w-full max-w-sm">
-        <div className="mb-6 text-center">
-          <div className="mx-auto mb-3 flex size-12 items-center justify-center rounded-xl bg-blue-700 text-lg font-bold text-white">
-            PG
-          </div>
-          <h1 className="text-xl font-semibold text-slate-900">Patrimônio GTI/NUINF</h1>
-          <p className="mt-1 text-sm text-slate-600">Entre com o login e a senha que o admin criou para você.</p>
-        </div>
+    <div className="flex min-h-dvh flex-col">
+      <Cabecalho>
+        <NomeDoSistema />
+      </Cabecalho>
+      <main className="flex flex-1 items-start justify-center px-4 py-10 sm:py-16">
+        <Cartao className="w-full max-w-md sm:p-7">
+        <Titulo descricao="Entre com o login e a senha que o administrador criou para você.">Entrar no sistema</Titulo>
 
         <FormAcao
           action={entrar}
-          className="space-y-4 rounded-xl border border-slate-200 bg-white p-5"
+          className="space-y-4"
         >
           <Campo rotulo="Login" htmlFor="login">
             <Input
@@ -41,7 +40,10 @@ export default async function PaginaLogin() {
           </Campo>
           <BotaoEnviar className="w-full" textoPendente="Entrando…">Entrar</BotaoEnviar>
         </FormAcao>
-      </div>
-    </main>
+        <p className="mt-4 text-sm text-slate-600">Acesso só para a equipe do Procon-ES. Esqueceu a senha? Peça a um administrador.</p>
+        </Cartao>
+      </main>
+      <Rodape />
+    </div>
   );
 }

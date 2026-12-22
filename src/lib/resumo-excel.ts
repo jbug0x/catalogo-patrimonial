@@ -7,8 +7,8 @@ import { AGRUPAMENTOS, type Contagem, type LinhaResumo, type Resumo } from "./re
 type Celula = string | number | null;
 type Coluna = { titulo: string; largura: number; texto?: boolean };
 
-const AZUL = "FF1D4ED8";
-const CINZA = "FFF1F5F9";
+const AZUL = "FF004890";
+const CINZA = "FFEEF4FC";
 
 function tabela(aba: ExcelJS.Worksheet, colunas: Coluna[], linhas: Celula[][], total?: Celula[]) {
   const inicio = aba.rowCount + 1;
@@ -172,7 +172,7 @@ export async function gerarExcelResumo(resumo: Resumo, linhas: LinhaResumo[], fi
       b.nomeRede,
       b.licenca,
       b.guiche,
-      b.tipo !== "computador" ? null : b.temMonitor === null ? "Não informado" : !b.temMonitor ? "Não" : b.monitorMesmoPatrimonio ? "Sim (mesmo patrimônio)" : "Sim",
+      b.tipo !== "computador" ? null : b.temMonitor === null ? "Não informado" : !b.temMonitor ? "Não" : b.monitorMesmoPatrimonio ? "Sim (mesmo patrimônio)" : b.monitorSemPatrimonio ? "Sim (sem patrimônio)" : "Sim",
       b.observacao,
     ]),
   );

@@ -21,7 +21,7 @@ export function PreviaImportacao({ previa }: { previa: Previa }) {
   return (
     <>
       <Cartao className="space-y-4">
-        <h2 className="font-medium text-slate-900">Como vai ficar</h2>
+        <h2 className="font-bold text-slate-900">Como vai ficar</h2>
         <table className="w-full text-sm">
           <tbody className="divide-y divide-slate-100">
             {previa.abas.map((a) => (
@@ -59,11 +59,11 @@ export function PreviaImportacao({ previa }: { previa: Previa }) {
               <dt className="font-medium text-slate-700">
                 {rotulo} ({lista.length})
               </dt>
-              <dd className="text-xs text-slate-500">{lista.join(", ") || "—"}</dd>
+              <dd className="text-xs text-slate-600">{lista.join(", ") || "—"}</dd>
             </div>
           ))}
         </dl>
-        <p className="text-xs text-slate-500">
+        <p className="text-xs text-slate-600">
           Os que já existirem no sistema são reaproveitados; os outros são criados.
           {previa.semCategoria > 0 && ` Sem categoria: ${contar(previa.semCategoria)}.`}
         </p>
@@ -71,10 +71,10 @@ export function PreviaImportacao({ previa }: { previa: Previa }) {
 
       {previa.amostra.length > 0 && (
         <Cartao>
-          <h2 className="mb-2 font-medium text-slate-900">Primeiros bens de cada tabela</h2>
+          <h2 className="mb-2 font-bold text-slate-900">Primeiros bens de cada tabela</h2>
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
-              <thead className="text-xs text-slate-500">
+              <thead className="text-xs text-slate-600">
                 <tr>
                   {["Linha", "Patrimônio", "Descrição", "Categoria", "Setor", "Local", "Nº de série", "Nome na rede"].map((t) => (
                     <th key={t} className="py-1.5 pr-4 font-medium whitespace-nowrap">
@@ -86,7 +86,7 @@ export function PreviaImportacao({ previa }: { previa: Previa }) {
               <tbody className="divide-y divide-slate-100">
                 {previa.amostra.map((b) => (
                   <tr key={b.ref} className="whitespace-nowrap">
-                    <td className="py-1.5 pr-4 text-slate-500">
+                    <td className="py-1.5 pr-4 text-slate-600">
                       {b.aba}, {b.linha}
                     </td>
                     {[b.numeros, b.descricao, b.categoria, b.setor, b.local, b.numSerie, b.nomeRede].map((v, i) => (
@@ -104,12 +104,12 @@ export function PreviaImportacao({ previa }: { previa: Previa }) {
 
       {previa.observacoes.length > 0 && (
         <Cartao>
-          <h2 className="mb-2 font-medium text-slate-900">Avisos da leitura</h2>
+          <h2 className="mb-2 font-bold text-slate-900">Avisos da leitura</h2>
           <ul className="space-y-2 text-sm text-slate-700">
             {previa.observacoes.map((o) => (
               <li key={o.texto}>
                 {o.texto}
-                <span className="block text-xs text-slate-500">
+                <span className="block text-xs text-slate-600">
                   {o.linhas.length === 1 ? "Linha" : `${o.linhas.length} linhas`}: {citar(o.linhas)}
                 </span>
               </li>
@@ -119,8 +119,8 @@ export function PreviaImportacao({ previa }: { previa: Previa }) {
       )}
 
       <Cartao>
-        <h2 className="mb-1 font-medium text-slate-900">Pendências para revisão manual ({previa.pendencias.length})</h2>
-        <p className="mb-3 text-xs text-slate-500">
+        <h2 className="mb-1 font-bold text-slate-900">Pendências para revisão manual ({previa.pendencias.length})</h2>
+        <p className="mb-3 text-xs text-slate-600">
           A importação não corrige nada: estes itens entram como estão e ficam listados para conferência.
         </p>
         <ListaPendencias pendencias={previa.pendencias} />

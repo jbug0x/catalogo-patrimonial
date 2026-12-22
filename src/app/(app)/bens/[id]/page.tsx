@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { z } from "zod";
-import { Cartao, classesBotao, Selo } from "@/components/ui";
+import { Cartao, classesBotao, classesTitulo, cx, Selo } from "@/components/ui";
 import { exigirUsuario } from "@/lib/auth";
 import { formatarData, rotuloConservacao, rotuloOrigem, rotuloStatus } from "@/lib/bens";
 import { obterBem } from "@/lib/consultas-bens";
@@ -11,6 +11,7 @@ import { FORMATOS } from "@/lib/patrimonio";
 import { TIPOS_PENDENCIA } from "@/lib/pendencias";
 import { painelDePendencias } from "@/lib/pendencias-bd";
 import { podeEditar } from "@/lib/perfis";
+import { comVoltar, voltarParaPendencias } from "@/lib/voltar";
 
 export const metadata: Metadata = { title: "Bem" };
 
@@ -40,7 +41,8 @@ const AVISOS: Record<string, string> = {
 export default async function PaginaBem({ params, searchParams }: PageProps<"/bens/[id]">) {
   const usuario = await exigirUsuario();
   const { id } = await params;
-  const { salvo } = await searchParams;
+  const { salvo, voltar: voltarPara } = await searchParams;
+  const voltar = voltarParaPendencias(voltarPara);
   if (!z.uuid().safeParse(id).success) notFound();
 
   const [bem, painel] = await Promise.all([obterBem(id), painelDePendencias(db)]);
@@ -66,8 +68,8 @@ export default async function PaginaBem({ params, searchParams }: PageProps<"/be
 
   return (
     <>
-      <Link href="/bens" className="mb-3 inline-block text-sm text-blue-700">
-        ‹ Bens
+      <Link href={voltar ?? "/bens"} className="mb-3 inline-block text-sm text-blue-700">
+        ‹ {voltar ? "Pendências" : "Bens"}
       </Link>
 
       {aviso && (
@@ -83,10 +85,10 @@ export default async function PaginaBem({ params, searchParams }: PageProps<"/be
 
       <header className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-start">
         <div className="min-w-0 flex-1">
-          <p className="text-sm font-medium text-slate-500">
+          <p className="text-sm font-medium text-slate-600">
             {principal ? "Patrimônio" : bem.semPatrimonio ? "Sem patrimônio" : "Patrimônio não informado"} · {bem.codigo}
           </p>
-          <h1 className="text-xl font-semibold break-all text-slate-900 sm:text-2xl">
+          <h1 className={cx(classesTitulo, "break-all")}>
             {principal?.numero ?? bem.computador?.nomeRede ?? bem.descricao}
           </h1>
           <p className="mt-1 text-slate-700">
@@ -102,10 +104,10 @@ export default async function PaginaBem({ params, searchParams }: PageProps<"/be
         </div>
         {editor && (
           <div className="flex gap-2">
-            <Link href={`/bens/${bem.id}/mover`} className={classesBotao("secundario", true)}>
+            <Link href={comVoltar(`/bens/${bem.id}/mover`, voltar)} className={classesBotao("secundario", true)}>
               Mover
             </Link>
-            <Link href={`/bens/${bem.id}/editar`} className={classesBotao("secundario", true)}>
+            <Link href={comVoltar(`/bens/${bem.id}/editar`, voltar)} className={classesBotao("secundario", true)}>
               Editar
             </Link>
           </div>
@@ -114,7 +116,7 @@ export default async function PaginaBem({ params, searchParams }: PageProps<"/be
 
       {pendencias.length > 0 && (
         <section className="mb-4 rounded-xl border border-amber-300 bg-amber-50 p-4" aria-labelledby="titulo-pendencias">
-          <h2 id="titulo-pendencias" className="font-medium text-amber-950">
+          <h2 id="titulo-pendencias" className="font-bold text-amber-950">
             {pendencias.length === 1 ? "1 pendência" : `${pendencias.length} pendências`}
           </h2>
           <ul className="mt-2 space-y-2 text-sm text-amber-950">
@@ -126,7 +128,7 @@ export default async function PaginaBem({ params, searchParams }: PageProps<"/be
                   <p>
                     <b className="font-medium">{TIPOS_PENDENCIA[p.tipo]}</b>
                     {editor && (
-                      <Link href={`/bens/${id}/${mover ? "mover" : "editar"}`} className="ml-2 text-blue-800 underline">
+                      <Link href={comVoltar(`/bens/${id}/${mover ? "mover" : "editar"}`, voltar)} className="ml-2 text-blue-800 underline">
                         {mover ? "Informar" : "Corrigir"}
                       </Link>
                     )}
@@ -170,13 +172,13 @@ export default async function PaginaBem({ params, searchParams }: PageProps<"/be
             <dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-sm">
               {dados.map(([rotulo, valor]) => (
                 <div key={rotulo}>
-                  <dt className="text-slate-500">{rotulo}</dt>
+                  <dt className="text-slate-600">{rotulo}</dt>
                   <dd className="mt-0.5 break-words text-slate-900">{valor || "—"}</dd>
                 </div>
               ))}
               {secundarios.length > 0 && (
                 <div className="col-span-2">
-                  <dt className="text-slate-500">Outros números (antigos/secundários)</dt>
+                  <dt className="text-slate-600">Outros números (antigos/secundários)</dt>
                   <dd className="mt-0.5 flex flex-wrap gap-1.5">
                     {secundarios.map((n) => (
                       <span key={n.numero} className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-xs text-slate-800" title={FORMATOS[n.formato]}>
@@ -187,7 +189,7 @@ export default async function PaginaBem({ params, searchParams }: PageProps<"/be
                 </div>
               )}
               <div className="col-span-2">
-                <dt className="text-slate-500">Observação</dt>
+                <dt className="text-slate-600">Observação</dt>
                 <dd className="mt-0.5 whitespace-pre-wrap text-slate-900">{bem.observacao || "—"}</dd>
               </div>
             </dl>
@@ -195,22 +197,22 @@ export default async function PaginaBem({ params, searchParams }: PageProps<"/be
 
           {bem.computador && (
             <Cartao>
-              <h2 className="mb-3 font-medium text-slate-900">Computador</h2>
+              <h2 className="mb-3 font-bold text-slate-900">Computador</h2>
               <dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-sm">
                 <div>
-                  <dt className="text-slate-500">Nome na rede</dt>
+                  <dt className="text-slate-600">Nome na rede</dt>
                   <dd className="mt-0.5 font-mono text-slate-900">{bem.computador.nomeRede || "—"}</dd>
                 </div>
                 <div>
-                  <dt className="text-slate-500">Guichê</dt>
+                  <dt className="text-slate-600">Guichê</dt>
                   <dd className="mt-0.5 text-slate-900">{bem.computador.guiche || "—"}</dd>
                 </div>
                 <div className="col-span-2">
-                  <dt className="text-slate-500">Licença</dt>
+                  <dt className="text-slate-600">Licença</dt>
                   <dd className="mt-0.5 break-all text-slate-900">{bem.computador.licenca || "—"}</dd>
                 </div>
                 <div className="col-span-2">
-                  <dt className="text-slate-500">Monitor secundário</dt>
+                  <dt className="text-slate-600">Monitor secundário</dt>
                   <dd className="mt-1 space-y-1">
                     {bem.computador.monitores.length === 0 && (
                       <p className="text-slate-900">
@@ -220,7 +222,9 @@ export default async function PaginaBem({ params, searchParams }: PageProps<"/be
                             ? "Não tem"
                             : bem.computador.monitorMesmoPatrimonio
                               ? "Tem, com o mesmo patrimônio do computador"
-                              : "Tem, mas não cadastrado"}
+                              : bem.computador.monitorSemPatrimonio
+                                ? "Tem, sem patrimônio"
+                                : "Tem, mas não cadastrado"}
                       </p>
                     )}
                     {bem.computador.monitores.map((m) =>
@@ -232,7 +236,7 @@ export default async function PaginaBem({ params, searchParams }: PageProps<"/be
                         <p key={m.id} className="text-amber-800">
                           Sem vínculo · informado: <span className="font-mono">{m.valorOriginal || "(vazio)"}</span>
                           {editor && (
-                            <Link href={`/bens/novo?monitorDe=${bem.id}&vinculo=${m.id}`} className="ml-2 text-blue-700 underline">
+                            <Link href={comVoltar(`/bens/novo?monitorDe=${bem.id}&vinculo=${m.id}`, voltar)} className="ml-2 text-blue-700 underline">
                               Cadastrar este monitor
                             </Link>
                           )}
@@ -240,7 +244,7 @@ export default async function PaginaBem({ params, searchParams }: PageProps<"/be
                       ),
                     )}
                     {editor && bem.computador.temMonitor !== false && !bem.computador.monitorMesmoPatrimonio && !bem.computador.monitores.some((m) => !m.monitorId) && (
-                      <Link href={`/bens/novo?monitorDe=${bem.id}`} className="block text-blue-700 underline">
+                      <Link href={comVoltar(`/bens/novo?monitorDe=${bem.id}`, voltar)} className="block text-blue-700 underline">
                         + Cadastrar monitor deste computador
                       </Link>
                     )}
@@ -268,7 +272,7 @@ export default async function PaginaBem({ params, searchParams }: PageProps<"/be
 
           {bem.origemPlanilha && (
             <Cartao>
-              <h2 className="font-medium text-slate-900">Origem na planilha</h2>
+              <h2 className="font-bold text-slate-900">Origem na planilha</h2>
               <p className="mt-1 text-sm text-slate-700">
                 Aba <b>{bem.origemPlanilha.aba}</b>, linha {bem.origemPlanilha.linha}.
               </p>
@@ -284,7 +288,7 @@ export default async function PaginaBem({ params, searchParams }: PageProps<"/be
                 <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
                   {Object.entries(bem.origemPlanilha.dados as Record<string, string>).map(([k, v]) => (
                     <div key={k} className="contents">
-                      <dt className="text-slate-500">{k}</dt>
+                      <dt className="text-slate-600">{k}</dt>
                       <dd className="font-mono break-all text-slate-900">{v || "—"}</dd>
                     </div>
                   ))}
@@ -296,9 +300,9 @@ export default async function PaginaBem({ params, searchParams }: PageProps<"/be
 
         <div className="space-y-4">
           <Cartao>
-            <h2 className="mb-3 font-medium text-slate-900">Movimentações</h2>
+            <h2 className="mb-3 font-bold text-slate-900">Movimentações</h2>
             {bem.movimentacoes.length === 0 ? (
-              <p className="text-sm text-slate-500">Nenhuma movimentação.</p>
+              <p className="text-sm text-slate-600">Nenhuma movimentação.</p>
             ) : (
               <ol className="space-y-3 text-sm">
                 {bem.movimentacoes.map((m) => (
@@ -310,7 +314,7 @@ export default async function PaginaBem({ params, searchParams }: PageProps<"/be
                       <p className="text-slate-800">Setor: {m.deSetor ?? "(sem setor)"} → {m.paraSetor ?? "(sem setor)"}</p>
                     )}
                     <p className="text-slate-600">Motivo: {m.motivo}</p>
-                    <p className="text-xs text-slate-500">
+                    <p className="text-xs text-slate-600">
                       {m.usuario ?? "—"} · {formatarData(m.criadoEm)}
                     </p>
                   </li>
@@ -320,7 +324,7 @@ export default async function PaginaBem({ params, searchParams }: PageProps<"/be
           </Cartao>
 
           <Cartao>
-            <h2 className="mb-3 font-medium text-slate-900">Histórico de alterações</h2>
+            <h2 className="mb-3 font-bold text-slate-900">Histórico de alterações</h2>
             <ol className="space-y-3 text-sm">
               {bem.eventos.map((e) => (
                 <li key={e.id} className="border-l-2 border-slate-200 pl-3">
@@ -329,7 +333,7 @@ export default async function PaginaBem({ params, searchParams }: PageProps<"/be
                       {linha}
                     </p>
                   ))}
-                  <p className="text-xs text-slate-500">
+                  <p className="text-xs text-slate-600">
                     {e.usuario ?? "sistema"} · {formatarData(e.criadoEm)}
                   </p>
                 </li>
@@ -342,10 +346,10 @@ export default async function PaginaBem({ params, searchParams }: PageProps<"/be
                       (ver importação)
                     </Link>
                   </p>
-                  <p className="text-xs text-slate-500">{formatarData(bem.criadoEm)}</p>
+                  <p className="text-xs text-slate-600">{formatarData(bem.criadoEm)}</p>
                 </li>
               )}
-              {!bem.importacaoId && bem.eventos.length === 0 && <li className="text-slate-500">Sem registros.</li>}
+              {!bem.importacaoId && bem.eventos.length === 0 && <li className="text-slate-600">Sem registros.</li>}
             </ol>
           </Cartao>
         </div>

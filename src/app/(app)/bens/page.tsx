@@ -44,7 +44,7 @@ export default async function PaginaBens({ searchParams }: PageProps<"/bens">) {
 
   const ativos = <T extends { ativo: boolean }>(l: T[]) => l.filter((x) => x.ativo);
   const lista = linhas.length === 0 ? (
-    <p className="py-10 text-center text-sm text-slate-500">
+    <p className="py-10 text-center text-sm text-slate-600">
       {filtrando ? "Nenhum bem encontrado com esses filtros." : "Nenhum bem cadastrado ainda."}
     </p>
   ) : (
@@ -63,10 +63,10 @@ export default async function PaginaBens({ searchParams }: PageProps<"/bens">) {
                   </div>
                 )}
                 <div className="min-w-0 flex-1">
-                  <p className="truncate font-medium text-slate-900">
+                  <p className="truncate font-semibold text-slate-900">
                     {b.numero ??
                       (b.semPatrimonio ? (
-                        <span className="text-slate-500">Sem patrimônio</span>
+                        <span className="text-slate-600">Sem patrimônio</span>
                       ) : (
                         <span className="text-amber-700">Patrimônio não informado</span>
                       ))}
@@ -75,7 +75,7 @@ export default async function PaginaBens({ searchParams }: PageProps<"/bens">) {
                   <p className="truncate text-sm text-slate-700">
                     {b.nomeRede ? `${b.nomeRede} · ${b.descricao}` : b.descricao}
                   </p>
-                  <p className="truncate text-xs text-slate-500">
+                  <p className="truncate text-xs text-slate-600">
                     {[b.categoria, b.local ?? "sem local", b.setor].filter(Boolean).join(" · ")}
                   </p>
                 </div>

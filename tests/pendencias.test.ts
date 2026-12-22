@@ -22,7 +22,7 @@ const pc = (c: Partial<NonNullable<BemParaPendencias["computador"]>> = {}, extra
   completo({
     tipo: "computador",
     categoria: "Desktop",
-    computador: { nomeRede: "PC", licenca: "x", temMonitor: false, monitorMesmoPatrimonio: false, monitores: [], ...c },
+    computador: { nomeRede: "PC", licenca: "x", temMonitor: false, monitorMesmoPatrimonio: false, monitorSemPatrimonio: false, monitores: [], ...c },
     ...extra,
   });
 const tipos = (...bens: BemParaPendencias[]) => detectarPendencias(bens).map((p) => p.tipo);
@@ -51,6 +51,18 @@ describe("regras de pendência", () => {
     expect(tipos(comMesmo, monitor("m1"))).toEqual([]);
     expect(tipos(comMesmo, monitor("m1"), monitor("m2"))).toEqual(["numero_repetido"]);
     expect(tipos(pc(), monitor("m1"))).toEqual(["numero_repetido"]);
+  });
+
+  it("monitor sem plaqueta não é cobrado", () => {
+    expect(tipos(pc({ temMonitor: true, monitorSemPatrimonio: true }))).toEqual([]);
+  });
+
+  it("bem do Sebrae não precisa de série", () => {
+    const monitor = completo({ id: "m", tipo: "monitor", numSerie: null });
+    expect(tipos({ ...pc(), numSerie: null, origem: "sebrae" })).toEqual([]);
+    expect(tipos({ ...monitor, origem: "sebrae" })).toEqual([]);
+    expect(tipos({ ...pc(), numSerie: null, origem: "procon" })).toEqual(["computador_sem_serie"]);
+    expect(tipos({ ...monitor, origem: "procon" })).toEqual(["sem_serie"]);
   });
 
   it("só cobra série de computador e monitor", () => {

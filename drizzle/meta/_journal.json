@@ -43,6 +43,13 @@
       "when": 1797947376561,
       "tag": "0005_monitor_mesmo_patrimonio",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1797960726182,
+      "tag": "0006_monitor_sem_patrimonio",
+      "breakpoints": true
     }
   ]
 }

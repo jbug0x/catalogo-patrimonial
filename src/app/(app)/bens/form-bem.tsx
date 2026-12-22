@@ -3,10 +3,12 @@
 import { useEffect, useRef, useState, useTransition } from "react";
 import { Campo, Cartao, classesBotao, cx, Input, Select, Textarea } from "@/components/ui";
 import type { OrigemBem, TipoCategoria } from "@/db/schema";
-import { CONSERVACOES, MAX_FOTOS, ORIGENS, STATUS, type DadosBem } from "@/lib/bens";
+import { CONSERVACOES, MAX_FOTOS, ORIGENS, separarDigitados, STATUS, type DadosBem } from "@/lib/bens";
 import { prepararImagem } from "@/lib/imagem";
 import { classificarNumero, FORMATOS } from "@/lib/patrimonio";
+import { cobraSerie } from "@/lib/pendencias";
 import { prepararFotos, salvarBem, type ResultadoSalvar } from "./actions";
+import { AvisoMonitor, AvisoPatrimonio } from "./avisos-numero";
 
 type FotoNoForm =
   | { tipo: "salva"; chave: string; chaveMiniatura: string; preview: string }
@@ -18,6 +20,7 @@ type OpcaoCategoria = Opcao & { tipo: TipoCategoria };
 /** Valores de partida de um bem novo (ex.: cadastrar o monitor de um computador). */
 export type InicialBem = {
   numeroPrincipal?: string;
+  semPatrimonio?: boolean;
   categoriaId?: string;
   localId?: string;
   setorId?: string;
@@ -38,7 +41,7 @@ export type BemParaEdicao = {
   conservacao: DadosBem["conservacao"] | null;
   status: DadosBem["status"];
   observacao: string | null;
-  computador: { nomeRede: string | null; licenca: string | null; guiche: string | null; temMonitor: boolean | null; monitorMesmoPatrimonio: boolean; monitores: string[] } | null;
+  computador: { nomeRede: string | null; licenca: string | null; guiche: string | null; temMonitor: boolean | null; monitorMesmoPatrimonio: boolean; monitorSemPatrimonio: boolean; monitores: string[] } | null;
   fotos: { chave: string; chaveMiniatura: string }[];
 };
 
@@ -54,6 +57,7 @@ export function FormBem({
   licencas,
   bem,
   inicial,
+  voltar,
 }: {
   categorias: OpcaoCategoria[];
   locais: Opcao[];
@@ -61,16 +65,19 @@ export function FormBem({
   licencas: string[];
   bem?: BemParaEdicao;
   inicial?: InicialBem;
+  /** Aba de Pendências para onde ir depois de salvar. */
+  voltar?: string;
 }) {
   const [categoriaId, setCategoriaId] = useState(bem?.categoriaId ?? inicial?.categoriaId ?? "");
   const [origem, setOrigem] = useState<OrigemBem>(bem?.origem ?? "procon");
   const [principal, setPrincipal] = useState(bem?.numeroPrincipal ?? inicial?.numeroPrincipal ?? "");
-  const [semPatrimonio, setSemPatrimonio] = useState(bem?.semPatrimonio ?? false);
+  const [semPatrimonio, setSemPatrimonio] = useState(bem?.semPatrimonio ?? inicial?.semPatrimonio ?? false);
   const [localId, setLocalId] = useState(inicial?.localId ?? "");
   const [setorId, setSetorId] = useState(inicial?.setorId ?? "");
-  const [temMonitor, setTemMonitor] = useState<"" | "sim" | "nao" | "mesmo">(
-    bem?.computador?.temMonitor == null ? "" : !bem.computador.temMonitor ? "nao" : bem.computador.monitorMesmoPatrimonio ? "mesmo" : "sim",
+  const [temMonitor, setTemMonitor] = useState<"" | "sim" | "nao" | "mesmo" | "sem">(
+    bem?.computador?.temMonitor == null ? "" : !bem.computador.temMonitor ? "nao" : bem.computador.monitorMesmoPatrimonio ? "mesmo" : bem.computador.monitorSemPatrimonio ? "sem" : "sim",
   );
+  const [monitores, setMonitores] = useState(bem?.computador?.monitores.join("\n") ?? "");
   const [fotos, setFotos] = useState<FotoNoForm[]>(
     () => bem?.fotos.map((f) => ({ tipo: "salva", ...f, preview: `/${f.chaveMiniatura}` })) ?? [],
   );
@@ -102,6 +109,8 @@ export function FormBem({
   const tipo = categorias.find((c) => c.id === categoriaId)?.tipo;
   const ehPc = tipo === "computador";
   const formato = principal.trim() && !semPatrimonio ? classificarNumero(principal.trim(), origem) : null;
+  // O próprio bem (e o computador do monitor que está sendo cadastrado) não é conflito.
+  const ignorar = [bem?.id, inicial?.monitorDe?.computadorId].filter((x): x is string => !!x);
   const ocupado = fase !== "ocioso";
 
   function adicionarArquivos(lista: FileList | null) {
@@ -175,7 +184,7 @@ export function FormBem({
       setorId: bem ? "" : setorId,
       observacao: txt("observacao"),
       computador: ehPc
-        ? { nomeRede: txt("nomeRede"), licenca: txt("licenca"), guiche: txt("guiche"), temMonitor, monitores: temMonitor === "nao" || temMonitor === "mesmo" ? "" : txt("monitores") }
+        ? { nomeRede: txt("nomeRede"), licenca: txt("licenca"), guiche: txt("guiche"), temMonitor, monitores: temMonitor === "sim" || temMonitor === "" ? monitores : "" }
         : null,
       fotos: fotosFinais.flatMap((f) => (f.tipo === "salva" ? [{ chave: f.chave, chaveMiniatura: f.chaveMiniatura }] : [])),
       monitorDe: inicial?.monitorDe,
@@ -184,7 +193,7 @@ export function FormBem({
 
     setFase("salvando");
     startTransition(async () => {
-      const r = await salvarBem(bem?.id ?? null, dados);
+      const r = await salvarBem(bem?.id ?? null, dados, voltar);
       if (r?.erro) setErro(r); // sucesso redireciona
       setFase("ocioso");
     });
@@ -231,6 +240,7 @@ export function FormBem({
               />
               Este bem não tem patrimônio
             </label>
+            {!semPatrimonio && <AvisoPatrimonio valor={principal} ignorar={ignorar} ehMonitor={tipo === "monitor"} />}
           </Campo>
           <Campo rotulo="Outros números ou códigos" htmlFor="numerosSecundarios" dica="Um por linha. Servem no lugar da série quando o bem não tem uma.">
             <Textarea
@@ -256,7 +266,7 @@ export function FormBem({
               ))}
             </Select>
           </Campo>
-          <Campo rotulo="Nº de série" pendente={ehPc || tipo === "monitor"} htmlFor="numSerie">
+          <Campo rotulo="Nº de série" pendente={cobraSerie(origem) && (ehPc || tipo === "monitor")} htmlFor="numSerie">
             <Input id="numSerie" name="numSerie" defaultValue={bem?.numSerie ?? ""} autoComplete="off" autoCapitalize="characters" maxLength={120} />
           </Campo>
           <Campo rotulo="Marca" htmlFor="marca">
@@ -300,7 +310,7 @@ export function FormBem({
 
       {!bem && (
         <Cartao className="space-y-4">
-          <h2 className="font-medium text-slate-900">Onde está</h2>
+          <h2 className="font-bold text-slate-900">Onde está</h2>
           <div className="grid gap-4 sm:grid-cols-2">
             <Campo rotulo="Local (andar, sala)" pendente htmlFor="local">
               <Select id="local" value={localId} onChange={(e) => setLocalId(e.target.value)}>
@@ -328,7 +338,7 @@ export function FormBem({
 
       {ehPc && (
         <Cartao className="space-y-4">
-          <h2 className="font-medium text-slate-900">Computador</h2>
+          <h2 className="font-bold text-slate-900">Computador</h2>
           <div className="grid gap-4 sm:grid-cols-2">
             <Campo rotulo="Nome na rede" htmlFor="nomeRede" dica="Ex.: PCTESTE01">
               <Input id="nomeRede" name="nomeRede" defaultValue={bem?.computador?.nomeRede ?? ""} autoCapitalize="characters" autoComplete="off" maxLength={60} />
@@ -350,6 +360,7 @@ export function FormBem({
               <option value="">(escolha)</option>
               <option value="sim">Sim, com patrimônio próprio</option>
               <option value="mesmo">Sim, com o mesmo patrimônio do computador</option>
+              <option value="sem">Sim, sem patrimônio (sem plaqueta)</option>
               <option value="nao">Não</option>
             </Select>
           </Campo>
@@ -359,7 +370,22 @@ export function FormBem({
               htmlFor="monitores"
               dica="Um por linha; aceita também o código BEM-000000. Se o monitor ainda não está cadastrado, salve assim: a ficha do computador terá um botão para cadastrá-lo."
             >
-              <Textarea id="monitores" name="monitores" rows={2} defaultValue={bem?.computador?.monitores.join("\n")} autoComplete="off" />
+              <Textarea id="monitores" rows={2} value={monitores} onChange={(e) => setMonitores(e.target.value)} autoComplete="off" />
+              {temMonitor === "sim" && (
+                <div aria-live="polite" className="space-y-2">
+                  {[...new Set(separarDigitados(monitores))].slice(0, 5).map((valor, i) => (
+                    <AvisoMonitor
+                      key={i}
+                      valor={valor}
+                      numeroDoPc={semPatrimonio ? "" : principal}
+                      ignorar={ignorar}
+                      aoEscolher={(numero) =>
+                        setMonitores(separarDigitados(monitores).map((v) => (v === valor ? numero : v)).join("\n"))
+                      }
+                    />
+                  ))}
+                </div>
+              )}
             </Campo>
           </div>
         </Cartao>
@@ -367,8 +393,8 @@ export function FormBem({
 
       <Cartao className="space-y-3">
         <div className="flex items-baseline justify-between">
-          <h2 className="font-medium text-slate-900">Fotos</h2>
-          <span className="text-xs text-slate-500">
+          <h2 className="font-bold text-slate-900">Fotos</h2>
+          <span className="text-xs text-slate-600">
             {fotos.length}/{MAX_FOTOS}
           </span>
         </div>
