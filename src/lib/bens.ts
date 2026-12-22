@@ -6,6 +6,7 @@ type Cor = "verde" | "azul" | "cinza" | "vermelho" | "amarelo";
 
 export const STATUS: { valor: StatusBem; rotulo: string; cor: Cor }[] = [
   { valor: "ativo", rotulo: "Ativo", cor: "verde" },
+  { valor: "guardado", rotulo: "Guardado", cor: "azul" },
   { valor: "em_manutencao", rotulo: "Em manutenção", cor: "amarelo" },
   { valor: "emprestado", rotulo: "Emprestado", cor: "azul" },
   { valor: "para_baixa", rotulo: "Para baixa", cor: "vermelho" },
@@ -107,7 +108,7 @@ export const esquemaBem = z.object({
     .string()
     .transform((v) => v || null)
     .pipe(z.enum(["otimo", "bom", "regular", "ruim", "inservivel"]).nullable()),
-  status: z.enum(["ativo", "em_manutencao", "emprestado", "para_baixa", "baixado"], "Escolha o status."),
+  status: z.enum(["ativo", "guardado", "em_manutencao", "emprestado", "para_baixa", "baixado"], "Escolha o status."),
   // Só no cadastro: depois, local e setor mudam pela movimentação (que pede o motivo).
   localId: idOpcional,
   setorId: idOpcional,

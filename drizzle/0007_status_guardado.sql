@@ -1,0 +1,1 @@
+ALTER TYPE "public"."status_bem" ADD VALUE 'guardado' BEFORE 'em_manutencao';
