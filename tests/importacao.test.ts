@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { bensDoPlanoParaPendencias, planejarImportacao } from "@/lib/importacao/planejar";
-import { ErroPlanilha, lerPlanilha } from "@/lib/importacao/planilha";
+import { bensDoPlanoParaPendencias } from "@/lib/importacao/planejar";
+import { abrirPlanilha, ErroPlanilha } from "@/lib/importacao/planilha";
 import { detectarPendencias } from "@/lib/pendencias";
-import { planilhaExemplo } from "./apoio/planilha-exemplo";
+import { planejarSugeridas, planilhaExemplo } from "./apoio/planilha-exemplo";
 
 async function plano() {
-  return planejarImportacao(await lerPlanilha(await planilhaExemplo()));
+  return planejarSugeridas(await planilhaExemplo());
 }
 const porRef = async () => new Map((await plano()).bens.map((b) => [b.ref, b]));
 
@@ -22,7 +22,7 @@ describe("leitura da planilha", () => {
   });
 
   it("recusa arquivo que não é xlsx", async () => {
-    await expect(lerPlanilha(new TextEncoder().encode("não sou planilha"))).rejects.toBeInstanceOf(ErroPlanilha);
+    await expect(abrirPlanilha(new TextEncoder().encode("não sou planilha"))).rejects.toBeInstanceOf(ErroPlanilha);
   });
 });
 
@@ -57,7 +57,7 @@ describe("importação como está", () => {
     expect(semLocal.local).toBeNull();
     expect(semLocal.observacoes.join()).toMatch(/NÃO INFORMADO/);
 
-    expect(b.get("Sebrae:4")!.observacoes.join()).toMatch(/gravada como número/);
+    expect(b.get("Sebrae:4")!.observacoes.join()).toMatch(/gravado como número/);
   });
 
   it("liga o monitor só quando o número bate com um único monitor", async () => {
@@ -91,8 +91,18 @@ describe("pendências da prévia", () => {
     expect(de("numero_fora_padrao")[0].sugestao).toMatch(/77000000090002/);
     expect(de("sem_patrimonio")).toHaveLength(3); // monitor, PCTESTE04, tela
     expect(de("computador_sem_licenca").map((p) => p.bemIds[0])).toEqual(["Computadores:5"]);
-    expect(de("computador_sem_serie").map((p) => p.bemIds[0])).toEqual(["Computadores:3"]);
-    expect(de("computador_sem_monitor").map((p) => p.bemIds[0])).toEqual(["Computadores:3"]);
+    // Inventário e Sebrae não têm coluna de série; os computadores delas também são cobrados.
+    expect(de("computador_sem_serie").map((p) => p.bemIds[0])).toEqual([
+      "Inventário:2",
+      "Inventário:3",
+      "Computadores:3",
+      "Sebrae:2",
+      "Sebrae:4",
+    ]);
+    expect(de("computador_monitor_nao_informado").map((p) => p.bemIds[0])).toContain("Computadores:3");
+    expect(de("computador_sem_monitor")).toEqual([]);
+    expect(de("sem_setor")).toHaveLength(10); // Inventário e Sebrae não têm coluna de setor
+    expect(de("sem_conservacao").map((p) => p.bemIds[0])).toContain("Inventário:2");
     expect(de("monitor_nao_identificado").map((p) => p.bemIds[0])).toEqual(["Computadores:4"]);
     expect(de("monitor_nao_encontrado").map((p) => p.numero)).toEqual(["7700000000"]);
     expect(de("monitor_ambiguo").map((p) => p.numero)).toEqual(["77000000090004"]);

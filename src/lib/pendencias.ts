@@ -1,6 +1,6 @@
 // Detecção de pendências: regras puras sobre uma lista de bens. A mesma função serve
 // para a prévia da importação (antes de gravar) e para o painel (bens do banco).
-import type { FormatoNumero, OrigemBem, StatusBem } from "@/db/schema";
+import type { FormatoNumero, OrigemBem, StatusBem, TipoCategoria } from "@/db/schema";
 import { normalizarTexto, sugerirNumeroPadrao } from "./patrimonio";
 
 export type BemParaPendencias = {
@@ -9,25 +9,36 @@ export type BemParaPendencias = {
   /** Como o bem aparece nas listas: "PCTESTE04", "PC Itautec (Sala GTI)"… */
   rotulo: string;
   categoria: string | null;
+  tipo: TipoCategoria;
   origem: OrigemBem;
   status: StatusBem;
   numSerie: string | null;
   temLocal: boolean;
-  numeros: { numero: string; formato: FormatoNumero }[];
+  temSetor: boolean;
+  temConservacao: boolean;
+  numeros: { numero: string; tipo: "principal" | "secundario"; formato: FormatoNumero }[];
   computador: null | {
+    nomeRede: string | null;
     licenca: string | null;
+    /** null = ninguém informou se tem ou não. */
+    temMonitor: boolean | null;
     monitores: { monitorId: string | null; valorOriginal: string | null }[];
   };
 };
 
 export const TIPOS_PENDENCIA = {
   numero_repetido: "Número de patrimônio repetido",
+  serie_repetida: "Número de série repetido",
   numero_fora_padrao: "Número fora do padrão",
   sem_patrimonio: "Sem número de patrimônio",
+  sem_serie: "Sem número de série ou outro código",
+  sem_setor: "Sem setor",
   sem_localizacao: "Sem localização",
+  sem_conservacao: "Sem estado de conservação",
   computador_sem_licenca: "Computador sem licença",
   computador_sem_serie: "Computador sem número de série",
-  computador_sem_monitor: "Computador sem monitor vinculado",
+  computador_monitor_nao_informado: "Computador: falta informar se tem monitor secundário",
+  computador_sem_monitor: "Computador com monitor secundário não cadastrado",
   monitor_nao_identificado: "Monitor não identificado",
   monitor_nao_encontrado: "Monitor informado não encontrado",
   monitor_ambiguo: "Monitor informado corresponde a mais de um bem",
@@ -47,7 +58,7 @@ export type Pendencia = {
   sugestao?: string;
 };
 
-const ehMonitor = (b: BemParaPendencias) => b.categoria !== null && normalizarTexto(b.categoria) === "monitores";
+const ehMonitor = (b: BemParaPendencias) => b.tipo === "monitor";
 const ativo = (b: BemParaPendencias) => b.status !== "baixado";
 /** Valores da coluna Monitor que dizem "tem monitor, mas não sei qual". */
 const ehMonitorSemNumero = (v: string) => v === "X" || v === "x" || /^sem patrimonio\.?$/.test(normalizarTexto(v));
@@ -81,8 +92,26 @@ export function detectarPendencias(bens: BemParaPendencias[]): Pendencia[] {
     });
   }
 
+  // Mesma série em mais de um bem.
+  const porSerie = new Map<string, BemParaPendencias[]>();
+  for (const b of bens) {
+    const s = b.numSerie?.trim().toUpperCase();
+    if (s) porSerie.set(s, [...(porSerie.get(s) ?? []), b]);
+  }
+  for (const [serie, lista] of porSerie) {
+    if (lista.length < 2) continue;
+    pendencias.push({
+      tipo: "serie_repetida",
+      chave: chave("serie_repetida", serie),
+      bemIds: lista.map((b) => b.id),
+      descricao: `A série ${serie} aparece em ${lista.length} bens: ${lista.map(descreverBem).join("; ")}.`,
+    });
+  }
+
   for (const b of bens) {
     if (!ativo(b)) continue;
+    const falta = (tipo: TipoPendencia, descricao: string) =>
+      pendencias.push({ tipo, chave: chave(tipo, b.id), bemIds: [b.id], descricao });
 
     // 2. Formato fora do padrão.
     for (const n of b.numeros) {
@@ -108,7 +137,7 @@ export function detectarPendencias(bens: BemParaPendencias[]): Pendencia[] {
     }
 
     // 3. Sem nenhum número.
-    if (b.numeros.length === 0) {
+    if (!b.numeros.some((n) => n.tipo === "principal")) {
       pendencias.push({
         tipo: "sem_patrimonio",
         chave: chave("sem_patrimonio", b.id),
@@ -127,10 +156,18 @@ export function detectarPendencias(bens: BemParaPendencias[]): Pendencia[] {
       });
     }
 
+    if (!b.temSetor) falta("sem_setor", `${descreverBem(b)} não tem setor.`);
+    if (!b.temConservacao) falta("sem_conservacao", `${descreverBem(b)} não tem estado de conservação.`);
+    // Além do patrimônio, um segundo identificador: a série ou outro número. Computador exige a série (abaixo).
+    if (b.tipo !== "computador" && !b.numSerie && !b.numeros.some((n) => n.tipo === "secundario")) {
+      falta("sem_serie", `${descreverBem(b)} não tem número de série nem outro código.`);
+    }
+
     // 5. Computadores.
     const pc = b.computador;
     if (!pc) continue;
-    if (!pc.licenca) {
+    // Só cobra licença de quem está na rede; computador guardado não usa.
+    if (pc.nomeRede && !pc.licenca) {
       pendencias.push({
         tipo: "computador_sem_licenca",
         chave: chave("computador_sem_licenca", b.id),
@@ -146,13 +183,10 @@ export function detectarPendencias(bens: BemParaPendencias[]): Pendencia[] {
         descricao: `${b.rotulo} não tem número de série.`,
       });
     }
-    if (pc.monitores.length === 0) {
-      pendencias.push({
-        tipo: "computador_sem_monitor",
-        chave: chave("computador_sem_monitor", b.id),
-        bemIds: [b.id],
-        descricao: `${b.rotulo} não tem monitor vinculado.`,
-      });
+    if (pc.monitores.length === 0 && pc.temMonitor === null) {
+      falta("computador_monitor_nao_informado", `${b.rotulo}: não foi informado se tem monitor secundário.`);
+    } else if (pc.monitores.length === 0 && pc.temMonitor) {
+      falta("computador_sem_monitor", `${b.rotulo} tem monitor secundário, mas ele não foi cadastrado.`);
     }
     for (const m of pc.monitores) {
       if (m.monitorId) continue;
@@ -162,7 +196,7 @@ export function detectarPendencias(bens: BemParaPendencias[]): Pendencia[] {
           tipo: "monitor_nao_identificado",
           chave: chave("monitor_nao_identificado", b.id, valor),
           bemIds: [b.id],
-          descricao: `${b.rotulo}: a planilha indica monitor ("${valor || "vazio"}"), mas sem número de patrimônio.`,
+          descricao: `${b.rotulo}: foi indicado um monitor ("${valor || "vazio"}"), mas sem número de patrimônio.`,
         });
         continue;
       }

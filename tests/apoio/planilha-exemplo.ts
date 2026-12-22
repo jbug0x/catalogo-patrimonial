@@ -1,5 +1,15 @@
 // Planilha pequena, montada em memória, com os casos difíceis da planilha real.
 import ExcelJS from "exceljs";
+import { planejarImportacao, type Existentes } from "@/lib/importacao/planejar";
+import { abrirPlanilha } from "@/lib/importacao/planilha";
+import { detectarTabelas } from "@/lib/importacao/tabelas";
+
+/** Importa como quem aceita tudo o que o painel sugere. */
+export async function planejarSugeridas(bytes: Uint8Array, existentes?: Existentes) {
+  const grades = await abrirPlanilha(bytes);
+  const tabelas = grades.flatMap(detectarTabelas).filter((t) => t.sugerida).map((t) => t.config);
+  return planejarImportacao(grades, { tabelas, pularExistentes: true }, existentes);
+}
 
 export async function planilhaExemplo(): Promise<Uint8Array> {
   const wb = new ExcelJS.Workbook();

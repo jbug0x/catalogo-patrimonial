@@ -3,16 +3,16 @@
 import { existsSync, readFileSync } from "node:fs";
 import ExcelJS from "exceljs";
 import { describe, expect, it } from "vitest";
-import { bensDoPlanoParaPendencias, planejarImportacao, type BemPlanejado } from "@/lib/importacao/planejar";
-import { lerPlanilha } from "@/lib/importacao/planilha";
+import { bensDoPlanoParaPendencias, type BemPlanejado } from "@/lib/importacao/planejar";
 import { separarNumeros } from "@/lib/patrimonio";
 import { detectarPendencias, type Pendencia } from "@/lib/pendencias";
+import { planejarSugeridas } from "./apoio/planilha-exemplo";
 
 const ARQUIVO = "dados/Patrimonios do GTI NUINF - organizado.xlsx";
 
 describe.skipIf(!existsSync(ARQUIVO))("planilha real (dados/)", async () => {
   const bytes = existsSync(ARQUIVO) ? readFileSync(ARQUIVO) : Buffer.alloc(0);
-  const plano = bytes.length ? planejarImportacao(await lerPlanilha(bytes)) : null!;
+  const plano = bytes.length ? await planejarSugeridas(bytes) : null!;
   const pendencias = bytes.length ? detectarPendencias(bensDoPlanoParaPendencias(plano)) : [];
 
   it("importa todas as linhas das quatro abas", () => {

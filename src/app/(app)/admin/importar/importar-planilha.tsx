@@ -1,154 +1,271 @@
 "use client";
 
-import { startTransition, useActionState, useState } from "react";
-import { ListaPendencias } from "@/components/lista-pendencias";
-import { Cartao, classesBotao, cx } from "@/components/ui";
-import { analisarPlanilha, confirmarImportacao, type Previa } from "./actions";
+import { useRef, useState, useTransition } from "react";
+import { Cartao, classesBotao, cx, Selo } from "@/components/ui";
+import { esquemaTabela, type ConfigTabela } from "@/lib/importacao/campos";
+import type { TabelaDetectada } from "@/lib/importacao/tabelas";
+import { abrirArquivo, confirmarImportacao, preverImportacao, relerAba, type ArquivoAberto, type Previa } from "./actions";
+import { PreviaImportacao } from "./previa-importacao";
+import { TabelaDaPlanilha, type Cadastros } from "./tabela-da-planilha";
 
-export function ImportarPlanilha() {
+type Escolha = { marcada: boolean; config: ConfigTabela };
+type Tarefa = "abrindo" | "relendo" | "prevendo" | "gravando";
+
+const PASSOS = ["Arquivo", "Tabelas e colunas", "Conferir e importar"];
+
+const escolhasIniciais = (tabelas: TabelaDetectada[], jaImportadas: Record<string, string>) =>
+  Object.fromEntries(tabelas.map((t) => [t.id, { marcada: t.sugerida && !jaImportadas[t.id], config: t.config }]));
+
+export function ImportarPlanilha({ cadastros }: { cadastros: Cadastros }) {
   const [arquivo, setArquivo] = useState<File | null>(null);
-  const [previa, analisar, analisando] = useActionState(analisarPlanilha, {});
-  const [resultado, confirmar, gravando] = useActionState(confirmarImportacao, {} as Previa);
-  const [mostrarErroGravacao, setMostrarErroGravacao] = useState(false);
+  const [aberto, setAberto] = useState<ArquivoAberto | null>(null);
+  const [escolhas, setEscolhas] = useState<Record<string, Escolha>>({});
+  const [pularExistentes, setPularExistentes] = useState(true);
+  const [previa, setPrevia] = useState<Previa | null>(null);
+  const [erro, setErro] = useState<string | null>(null);
+  const [erroDaAba, setErroDaAba] = useState<Record<string, string>>({});
+  const [tarefa, setTarefa] = useState<Tarefa | null>(null);
+  const [ocupado, iniciar] = useTransition();
+  const topo = useRef<HTMLDivElement>(null);
 
-  function escolher(f: File | null) {
-    setArquivo(f);
-    setMostrarErroGravacao(false);
-    if (!f) return;
+  const passo = previa ? 2 : aberto ? 1 : 0;
+  const tabelas = aberto?.abas.flatMap((a) => a.tabelas) ?? [];
+  const marcadas = tabelas.filter((t) => escolhas[t.id]?.marcada);
+  const erros = new Map(
+    marcadas.flatMap((t) => {
+      const r = esquemaTabela.safeParse(escolhas[t.id].config);
+      return r.success ? [] : [[t.id, r.error.issues[0].message] as const];
+    }),
+  );
+
+  function executar(qual: Tarefa, fazer: () => Promise<void>) {
+    setTarefa(qual);
+    setErro(null);
+    iniciar(async () => {
+      try {
+        await fazer();
+      } catch (e) {
+        // O redirect do servidor também passa por aqui: quem trata é o Next.
+        if (e && typeof e === "object" && "digest" in e && String(e.digest).startsWith("NEXT_")) throw e;
+        setErro("Não consegui falar com o servidor. Tente de novo.");
+      }
+    });
+  }
+
+  function formulario(extra: Record<string, string> = {}) {
     const dados = new FormData();
-    dados.set("arquivo", f);
-    startTransition(() => analisar(dados));
+    dados.set("arquivo", arquivo!);
+    for (const [k, v] of Object.entries(extra)) dados.set(k, v);
+    return dados;
+  }
+  const comConfig = () =>
+    formulario({
+      hash: aberto!.hash,
+      config: JSON.stringify({ tabelas: marcadas.map((t) => escolhas[t.id].config), pularExistentes }),
+    });
+
+  function escolherArquivo(f: File | null) {
+    setArquivo(f);
+    setAberto(null);
+    setPrevia(null);
+    setErro(null);
+    setErroDaAba({});
+    if (!f) return;
+    executar("abrindo", async () => {
+      const dados = new FormData();
+      dados.set("arquivo", f);
+      const r = await abrirArquivo(dados);
+      if ("erro" in r) return setErro(r.erro);
+      setEscolhas(escolhasIniciais(r.abas.flatMap((a) => a.tabelas), r.jaImportadas));
+      setAberto(r);
+    });
+  }
+
+  function reler(aba: string, linha: string) {
+    executar("relendo", async () => {
+      const r = await relerAba(formulario({ aba, linha }));
+      if ("erro" in r) return setErroDaAba((e) => ({ ...e, [aba]: r.erro }));
+      setErroDaAba((e) => ({ ...e, [aba]: "" }));
+      setAberto((a) => a && { ...a, abas: a.abas.map((x) => (x.aba === aba ? { ...x, tabelas: r.tabelas } : x)) });
+      setEscolhas((e) => ({ ...e, ...escolhasIniciais(r.tabelas, aberto!.jaImportadas) }));
+    });
+  }
+
+  function prever() {
+    executar("prevendo", async () => {
+      const r = await preverImportacao(comConfig());
+      if ("erro" in r) return setErro(r.erro);
+      setPrevia(r);
+      topo.current?.scrollIntoView();
+    });
   }
 
   function gravar() {
-    if (!arquivo || !previa.hash) return;
-    const dados = new FormData();
-    dados.set("arquivo", arquivo);
-    dados.set("hash", previa.hash);
-    setMostrarErroGravacao(true);
-    startTransition(() => confirmar(dados));
+    executar("gravando", async () => {
+      const r = await confirmarImportacao(comConfig());
+      if (r?.erro) setErro(r.erro);
+    });
   }
 
-  const temPrevia = arquivo && previa.hash && !analisando;
-  const totalBens = previa.abas?.reduce((s, a) => s + a.bens, 0) ?? 0;
+  const mudar = (id: string, parte: Partial<Escolha>) => setEscolhas((e) => ({ ...e, [id]: { ...e[id], ...parte } }));
+  const linhasMarcadas = marcadas.reduce((s, t) => s + t.linhas, 0);
+  const mensagemDeErro = erro && !ocupado && (
+    <p role="alert" className="text-sm text-red-700">
+      {erro}
+    </p>
+  );
 
   return (
-    <div className="space-y-4">
-      <Cartao>
-        <label className="mb-1.5 block text-sm font-medium text-slate-700" htmlFor="arquivo">
-          Planilha (.xlsx)
-        </label>
-        <input
-          id="arquivo"
-          type="file"
-          accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-          disabled={analisando || gravando}
-          onChange={(e) => escolher(e.target.files?.[0] ?? null)}
-          className="block w-full text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-blue-50 file:px-3 file:py-2 file:font-medium file:text-blue-800"
-        />
-        <p className="mt-2 text-xs text-slate-500">
-          Abas lidas: Inventário, Computadores, Telas Secundárias e Sebrae. Nada é gravado antes de você confirmar.
-        </p>
-        {analisando && <p className="mt-3 text-sm text-slate-600">Lendo a planilha…</p>}
-        {previa.erro && !analisando && (
-          <p role="alert" className="mt-3 text-sm text-red-700">
-            {previa.erro}
-          </p>
-        )}
-      </Cartao>
+    <div ref={topo} className="scroll-mt-20 space-y-4">
+      <ol className="flex flex-wrap gap-x-5 gap-y-1 text-sm">
+        {PASSOS.map((nome, i) => (
+          <li
+            key={nome}
+            aria-current={i === passo ? "step" : undefined}
+            className={i === passo ? "font-semibold text-blue-800" : i < passo ? "text-slate-700" : "text-slate-400"}
+          >
+            {i + 1}. {nome}
+          </li>
+        ))}
+      </ol>
 
-      {temPrevia && (
+      {!previa && (
+        <Cartao>
+          <label className="mb-1.5 block text-sm font-medium text-slate-700" htmlFor="arquivo">
+            Planilha (.xlsx)
+          </label>
+          <input
+            id="arquivo"
+            type="file"
+            accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+            disabled={ocupado}
+            onChange={(e) => escolherArquivo(e.target.files?.[0] ?? null)}
+            className="block w-full text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-blue-50 file:px-3 file:py-2 file:font-medium file:text-blue-800"
+          />
+          <p className="mt-2 text-xs text-slate-500">Nada é gravado antes de você conferir e confirmar no fim.</p>
+          {ocupado && tarefa === "abrindo" && <p className="mt-3 text-sm text-slate-600">Procurando as tabelas…</p>}
+          {!aberto && <div className="mt-3 empty:hidden">{mensagemDeErro}</div>}
+        </Cartao>
+      )}
+
+      {aberto && !previa && (
         <>
-          <Cartao className="space-y-3">
-            <h2 className="font-medium text-slate-900">Prévia: {previa.nomeArquivo}</h2>
-            <table className="w-full text-sm">
-              <tbody className="divide-y divide-slate-100">
-                {previa.abas!.map((a) => (
-                  <tr key={a.aba}>
-                    <td className="py-1.5 text-slate-700">{a.aba}</td>
-                    <td className="py-1.5 text-right font-medium tabular-nums">{a.bens} bens</td>
-                  </tr>
-                ))}
-                <tr>
-                  <td className="py-1.5 font-medium">Total</td>
-                  <td className="py-1.5 text-right font-semibold tabular-nums">{totalBens} bens</td>
-                </tr>
-              </tbody>
-            </table>
-            {previa.abasIgnoradas!.length > 0 && (
-              <p className="text-xs text-slate-500">Abas ignoradas: {previa.abasIgnoradas!.join(", ")}.</p>
-            )}
-            <dl className="grid gap-2 text-sm sm:grid-cols-3">
-              {(
-                [
-                  ["Setores", previa.setores!],
-                  ["Locais", previa.locais!],
-                  ["Categorias", previa.categorias!],
-                ] as const
-              ).map(([rotulo, lista]) => (
-                <div key={rotulo}>
-                  <dt className="font-medium text-slate-700">
-                    {rotulo} ({lista.length})
-                  </dt>
-                  <dd className="text-xs text-slate-500">{lista.join(", ") || "—"}</dd>
-                </div>
+          <p className="text-sm text-slate-600">
+            Marque as tabelas que quer importar e confira o que é cada coluna. O sistema já sugeriu pelos títulos.
+          </p>
+          {aberto.abas.map((a) => (
+            <Cartao key={a.aba} className="space-y-3">
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="font-medium text-slate-900">{a.aba}</h2>
+                {a.oculta && <Selo>Aba oculta</Selo>}
+                {a.tabelas.length > 1 && <Selo cor="azul">{a.tabelas.length} tabelas</Selo>}
+              </div>
+              {a.tabelas.length === 0 && <p className="text-sm text-slate-500">Nenhuma tabela reconhecida nesta aba.</p>}
+              {a.tabelas.map((t) => (
+                <TabelaDaPlanilha
+                  key={t.id}
+                  tabela={t}
+                  config={escolhas[t.id].config}
+                  marcada={escolhas[t.id].marcada}
+                  importadaEm={aberto.jaImportadas[t.id]}
+                  erro={erros.get(t.id)}
+                  cadastros={cadastros}
+                  aoMarcar={(marcada) => mudar(t.id, { marcada })}
+                  aoMudar={(config) => mudar(t.id, { config })}
+                />
               ))}
-            </dl>
-            <p className="text-xs text-slate-500">Os que já existirem no sistema são reaproveitados.</p>
-          </Cartao>
-
-          {previa.observacoes!.length > 0 && (
-            <Cartao>
-              <h2 className="mb-2 font-medium text-slate-900">O que não dá para gravar literalmente ({previa.observacoes!.length})</h2>
-              <ul className="space-y-1 text-sm text-slate-700">
-                {previa.observacoes!.map((o) => (
-                  <li key={`${o.aba}:${o.linha}`}>
-                    <span className="text-slate-500">
-                      {o.aba}, linha {o.linha}:
-                    </span>{" "}
-                    {o.textos.join(" ")}
-                  </li>
-                ))}
-              </ul>
+              <details className="text-sm">
+                <summary className="cursor-pointer text-blue-700">A tabela não ficou certa?</summary>
+                <form
+                  className="mt-2 flex flex-wrap items-center gap-2 text-slate-700"
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    reler(a.aba, String(new FormData(e.currentTarget).get("linha")));
+                  }}
+                >
+                  <label htmlFor={`linha-${a.aba}`}>Os títulos das colunas estão na linha</label>
+                  <input
+                    id={`linha-${a.aba}`}
+                    name="linha"
+                    type="number"
+                    min={1}
+                    required
+                    defaultValue={a.tabelas[0]?.config.linhaCabecalho ?? 1}
+                    className="w-20 rounded-lg border border-slate-300 px-2 py-1.5"
+                  />
+                  <button type="submit" disabled={ocupado} className={classesBotao("secundario", true)}>
+                    Usar esta linha
+                  </button>
+                  <button type="button" disabled={ocupado} onClick={() => reler(a.aba, "")} className={classesBotao("fantasma", true)}>
+                    Voltar ao automático
+                  </button>
+                </form>
+                {erroDaAba[a.aba] && (
+                  <p role="alert" className="mt-2 text-sm text-red-700">
+                    {erroDaAba[a.aba]}
+                  </p>
+                )}
+              </details>
             </Cartao>
-          )}
-
-          <Cartao>
-            <h2 className="mb-1 font-medium text-slate-900">Pendências para revisão manual ({previa.pendencias!.length})</h2>
-            <p className="mb-3 text-xs text-slate-500">
-              A importação não corrige nada: estes itens entram como estão e ficam listados para conferência.
-            </p>
-            <ListaPendencias pendencias={previa.pendencias!} />
-          </Cartao>
+          ))}
 
           <Cartao className="space-y-3">
-            {previa.jaImportadoEm ? (
-              <p role="alert" className="text-sm text-red-700">
-                Este arquivo já foi importado em {new Date(previa.jaImportadoEm).toLocaleString("pt-BR")}.
-              </p>
-            ) : (
-              <>
-                {previa.bensNoBanco! > 0 && (
-                  <p className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">
-                    Já existem {previa.bensNoBanco} bens no sistema. Os {totalBens} desta planilha serão <b>adicionados</b> a
-                    eles (não substituem nem atualizam os atuais).
-                  </p>
-                )}
-                <button
-                  type="button"
-                  onClick={gravar}
-                  disabled={gravando}
-                  className={cx(classesBotao("primario"), "w-full sm:w-auto")}
-                >
-                  {gravando ? "Importando…" : `Confirmar e importar ${totalBens} bens`}
-                </button>
-                {mostrarErroGravacao && resultado.erro && !gravando && (
-                  <p role="alert" className="text-sm text-red-700">
-                    {resultado.erro}
-                  </p>
-                )}
-              </>
-            )}
+            <label className="flex items-start gap-2 text-sm text-slate-700">
+              <input
+                type="checkbox"
+                checked={pularExistentes}
+                onChange={(e) => setPularExistentes(e.target.checked)}
+                className="mt-0.5 size-4 shrink-0 accent-blue-700"
+              />
+              <span>
+                Não importar bens que já estão no sistema
+                <span className="block text-xs text-slate-500">
+                  Compara o nº de patrimônio e, se não houver, o nº de série. Hoje há {aberto.bensNoBanco} bens cadastrados; a
+                  importação não altera nenhum deles.
+                </span>
+              </span>
+            </label>
+            <button
+              type="button"
+              onClick={prever}
+              disabled={ocupado || !marcadas.length || erros.size > 0}
+              className={cx(classesBotao("primario"), "w-full sm:w-auto")}
+            >
+              {ocupado && tarefa === "prevendo" ? "Montando a prévia…" : "Ver como vai ficar"}
+            </button>
+            <p className="text-xs text-slate-500">
+              {marcadas.length
+                ? `${marcadas.length} ${marcadas.length === 1 ? "tabela marcada" : "tabelas marcadas"}, ${linhasMarcadas} linhas.`
+                : "Marque pelo menos uma tabela."}
+              {erros.size > 0 && " Corrija os avisos em vermelho para continuar."}
+            </p>
+            {mensagemDeErro}
+          </Cartao>
+        </>
+      )}
+
+      {previa && (
+        <>
+          <PreviaImportacao previa={previa} />
+          <Cartao className="space-y-3">
+            {previa.total === 0 && <p className="text-sm text-slate-700">Não há nenhum bem novo para importar.</p>}
+            <div className="flex flex-col gap-2 sm:flex-row">
+              <button type="button" onClick={gravar} disabled={ocupado || !previa.total} className={classesBotao("primario")}>
+                {ocupado && tarefa === "gravando" ? "Importando…" : `Importar ${previa.total} ${previa.total === 1 ? "bem" : "bens"}`}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setPrevia(null);
+                  setErro(null);
+                }}
+                disabled={ocupado}
+                className={classesBotao("secundario")}
+              >
+                Voltar e ajustar
+              </button>
+            </div>
+            {mensagemDeErro}
           </Cartao>
         </>
       )}

@@ -2,11 +2,12 @@ import { count, eq } from "drizzle-orm";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { BotaoEnviar, FormAcao } from "@/components/form-acao";
-import { Cartao, cx, Input, Selo, Titulo } from "@/components/ui";
+import { Cartao, cx, Input, Select, Selo, Titulo } from "@/components/ui";
 import { db } from "@/db";
 import { bens, categorias, locais, setores } from "@/db/schema";
 import { exigirAdmin } from "@/lib/auth";
-import { alternarCadastro, criarCadastro, renomearCadastro } from "./actions";
+import { TIPOS_CATEGORIA } from "@/lib/bens";
+import { alternarCadastro, criarCadastro, mudarTipoCategoria, renomearCadastro } from "./actions";
 import { ehTipoCadastro, TIPOS_CADASTRO, type TipoCadastro } from "./tipos";
 
 export const metadata: Metadata = { title: "Cadastros" };
@@ -28,6 +29,12 @@ export default async function PaginaCadastros({ searchParams }: PageProps<"/admi
       .leftJoin(bens, eq(COLUNA_DO_BEM[tipo], tabela.id))
       .groupBy(tabela.id)
   ).sort((a, b) => Number(b.ativo) - Number(a.ativo) || a.nome.localeCompare(b.nome, "pt-BR", { numeric: true }));
+
+  const tipoDaCategoria = new Map(
+    tipo === "categorias"
+      ? (await db.select({ id: categorias.id, tipo: categorias.tipo }).from(categorias)).map((c) => [c.id, c.tipo] as const)
+      : [],
+  );
 
   return (
     <>
@@ -51,7 +58,7 @@ export default async function PaginaCadastros({ searchParams }: PageProps<"/admi
       <Cartao className="mb-4">
         <FormAcao action={criarCadastro.bind(null, tipo)} limparAoConcluir>
           <label htmlFor="novo" className="mb-1.5 block text-sm font-medium text-slate-700">
-            Novo {info.singular}
+            {tipo === "categorias" ? "Nova" : "Novo"} {info.singular}
           </label>
           <div className="flex gap-2">
             <Input id="novo" name="nome" placeholder={info.exemplo} maxLength={80} required />
@@ -68,6 +75,9 @@ export default async function PaginaCadastros({ searchParams }: PageProps<"/admi
               <details>
                 <summary className="flex cursor-pointer list-none items-center gap-2 select-none">
                   <span className={l.ativo ? "text-slate-900" : "text-slate-500 line-through"}>{l.nome}</span>
+                  {(tipoDaCategoria.get(l.id) ?? "geral") !== "geral" && (
+                    <Selo cor="azul">{tipoDaCategoria.get(l.id) === "computador" ? "Computador" : "Monitor"}</Selo>
+                  )}
                   {!l.ativo && <Selo cor="vermelho">Inativo</Selo>}
                   <Link href={`/bens?${FILTRO_DA_LISTA[tipo]}=${l.id}`} className="ml-auto text-xs text-slate-500 hover:underline">
                     {l.totalBens} {l.totalBens === 1 ? "bem" : "bens"}
@@ -89,6 +99,22 @@ export default async function PaginaCadastros({ searchParams }: PageProps<"/admi
                     </BotaoEnviar>
                   </FormAcao>
                 </div>
+                {tipoDaCategoria.has(l.id) && (
+                  <FormAcao action={mudarTipoCategoria.bind(null, l.id)} className="pb-1">
+                    <div className="flex gap-2">
+                      <Select name="tipoCategoria" defaultValue={tipoDaCategoria.get(l.id)} aria-label="Tipo da categoria">
+                        {TIPOS_CATEGORIA.map((t) => (
+                          <option key={t.valor} value={t.valor}>
+                            {t.rotulo}
+                          </option>
+                        ))}
+                      </Select>
+                      <BotaoEnviar variante="secundario" pequeno className="shrink-0">
+                        Mudar tipo
+                      </BotaoEnviar>
+                    </div>
+                  </FormAcao>
+                )}
               </details>
             </li>
           ))}

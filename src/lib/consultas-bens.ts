@@ -14,23 +14,30 @@ import {
   movimentacoes,
   setores,
   usuarios,
+  type Conservacao,
   type OrigemBem,
   type StatusBem,
 } from "@/db/schema";
 import { rotuloDoBem } from "./pendencias-bd";
+import type { LinhaResumo } from "./resumo";
 
 export type FiltrosBens = {
   busca?: string;
+  /** uuid, ou "sem". */
   categoriaId?: string;
   /** uuid, ou "sem" para bens sem local. */
   localId?: string;
   setorId?: string;
   status?: StatusBem;
   origem?: OrigemBem;
+  conservacao?: Conservacao | "sem";
+  /** Só estes bens (ex.: os que têm pendência). */
+  ids?: string[];
 };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const STATUS_VALIDOS = ["ativo", "em_manutencao", "emprestado", "para_baixa", "baixado"];
+const CONSERVACOES_VALIDAS = ["otimo", "bom", "regular", "ruim", "inservivel", "sem"];
 const ORIGENS_VALIDAS = ["procon", "sebrae", "outro"];
 
 /** Lê os filtros da URL, descartando valores inválidos. */
@@ -42,11 +49,13 @@ export function lerFiltros(sp: Record<string, string | string[] | undefined>) {
   const idOuSem = (v: string) => (v === "sem" || UUID.test(v) ? v : undefined);
   const parametros = {
     q: um("q").slice(0, 100),
-    categoria: UUID.test(um("categoria")) ? um("categoria") : "",
+    categoria: idOuSem(um("categoria")) ?? "",
     local: idOuSem(um("local")) ?? "",
     setor: idOuSem(um("setor")) ?? "",
     status: STATUS_VALIDOS.includes(um("status")) ? um("status") : "",
     origem: ORIGENS_VALIDAS.includes(um("origem")) ? um("origem") : "",
+    conservacao: CONSERVACOES_VALIDAS.includes(um("conservacao")) ? um("conservacao") : "",
+    pendentes: um("pendentes") === "1" ? "1" : "",
   };
   const filtros: FiltrosBens = {
     busca: parametros.q || undefined,
@@ -55,6 +64,7 @@ export function lerFiltros(sp: Record<string, string | string[] | undefined>) {
     setorId: parametros.setor || undefined,
     status: (parametros.status || undefined) as StatusBem | undefined,
     origem: (parametros.origem || undefined) as OrigemBem | undefined,
+    conservacao: (parametros.conservacao || undefined) as FiltrosBens["conservacao"],
   };
   return { filtros, parametros };
 }
@@ -86,11 +96,13 @@ function condicoes(f: FiltrosBens): SQL | undefined {
       ),
     );
   }
-  if (f.categoriaId) lista.push(eq(bens.categoriaId, f.categoriaId));
+  if (f.categoriaId) lista.push(f.categoriaId === "sem" ? isNull(bens.categoriaId) : eq(bens.categoriaId, f.categoriaId));
   if (f.localId) lista.push(f.localId === "sem" ? isNull(bens.localId) : eq(bens.localId, f.localId));
   if (f.setorId) lista.push(f.setorId === "sem" ? isNull(bens.setorId) : eq(bens.setorId, f.setorId));
   if (f.status) lista.push(eq(bens.status, f.status));
   if (f.origem) lista.push(eq(bens.origem, f.origem));
+  if (f.conservacao) lista.push(f.conservacao === "sem" ? isNull(bens.conservacao) : eq(bens.conservacao, f.conservacao));
+  if (f.ids) lista.push(inArray(bens.id, f.ids));
   return and(...lista);
 }
 
@@ -141,16 +153,75 @@ export async function listarBens(f: FiltrosBens, pagina: number) {
   return { linhas: linhas.map((l) => ({ ...l, rotulo: rotuloDoBem(l) })), total };
 }
 
+/** Ids de todos os bens do filtro, sem paginar (para selecionar todos). */
+export async function idsDoFiltro(f: FiltrosBens) {
+  const linhas = await db
+    .select({ id: bens.id })
+    .from(bens)
+    .leftJoin(categorias, eq(categorias.id, bens.categoriaId))
+    .leftJoin(locais, eq(locais.id, bens.localId))
+    .leftJoin(setores, eq(setores.id, bens.setorId))
+    .leftJoin(computadores, eq(computadores.bemId, bens.id))
+    .where(condicoes(f));
+  return linhas.map((l) => l.id);
+}
+
+/** Todos os bens do filtro com os campos do Resumo e do Excel. */
+export async function linhasDoResumo(f: FiltrosBens): Promise<LinhaResumo[]> {
+  return db
+    .select({
+      id: bens.id,
+      codigo: bens.codigo,
+      numero: principal,
+      outrosNumeros: sql<string | null>`(select string_agg(${bemNumeros.numero}, ' / ' order by ${bemNumeros.criadoEm}, ${bemNumeros.numero})
+        from ${bemNumeros} where ${bemNumeros.bemId} = ${bens.id} and ${bemNumeros.tipo} = 'secundario')`,
+      descricao: bens.descricao,
+      categoriaId: bens.categoriaId,
+      categoria: categorias.nome,
+      tipo: categorias.tipo,
+      marca: bens.marca,
+      modelo: bens.modelo,
+      numSerie: bens.numSerie,
+      setorId: bens.setorId,
+      setor: setores.nome,
+      localId: bens.localId,
+      local: locais.nome,
+      conservacao: bens.conservacao,
+      status: bens.status,
+      origem: bens.origem,
+      observacao: bens.observacao,
+      nomeRede: computadores.nomeRede,
+      licenca: computadores.licenca,
+      guiche: computadores.guiche,
+      temMonitor: sql<boolean | null>`case when exists (select 1 from ${computadorMonitores}
+        where ${computadorMonitores.computadorId} = ${bens.id}) then true else ${computadores.temMonitor} end`,
+    })
+    .from(bens)
+    .leftJoin(categorias, eq(categorias.id, bens.categoriaId))
+    .leftJoin(locais, eq(locais.id, bens.localId))
+    .leftJoin(setores, eq(setores.id, bens.setorId))
+    .leftJoin(computadores, eq(computadores.bemId, bens.id))
+    .where(condicoes(f))
+    .orderBy(asc(bens.codigo));
+}
+
 /** Setores, locais e categorias para menus e filtros. */
 export async function opcoesDeCadastro(apenasAtivos = true) {
   const ordem = <T extends { nome: string }>(l: T[]) =>
     l.sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR", { numeric: true }));
-  const sel = (t: typeof setores | typeof locais | typeof categorias) =>
+  const sel = (t: typeof setores | typeof locais) =>
     db
       .select({ id: t.id, nome: t.nome, ativo: t.ativo })
       .from(t)
       .where(apenasAtivos ? eq(t.ativo, true) : undefined);
-  const [s, l, c] = await Promise.all([sel(setores), sel(locais), sel(categorias)]);
+  const [s, l, c] = await Promise.all([
+    sel(setores),
+    sel(locais),
+    db
+      .select({ id: categorias.id, nome: categorias.nome, ativo: categorias.ativo, tipo: categorias.tipo })
+      .from(categorias)
+      .where(apenasAtivos ? eq(categorias.ativo, true) : undefined),
+  ]);
   return { setores: ordem(s), locais: ordem(l), categorias: ordem(c) };
 }
 
@@ -163,6 +234,7 @@ export async function obterBem(id: string) {
       descricao: bens.descricao,
       categoriaId: bens.categoriaId,
       categoria: categorias.nome,
+      tipo: categorias.tipo,
       marca: bens.marca,
       modelo: bens.modelo,
       numSerie: bens.numSerie,
@@ -272,7 +344,12 @@ export async function obterBem(id: string) {
   return {
     ...bem,
     numeros,
-    computador: computador[0] ? { ...computador[0], monitores } : null,
+    // Categoria que virou "computador" depois do cadastro: ainda não há linha própria.
+    computador: computador[0]
+      ? { ...computador[0], monitores }
+      : bem.tipo === "computador"
+        ? { bemId: id, nomeRede: null, licenca: null, guiche: null, temMonitor: null, monitores }
+        : null,
     usadoPor,
     fotos,
     movimentacoes: movs,
@@ -282,21 +359,6 @@ export async function obterBem(id: string) {
 }
 
 export type BemDetalhado = NonNullable<Awaited<ReturnType<typeof obterBem>>>;
-
-/** Bens que já usam algum destes números (para avisar no cadastro). */
-export async function bensComNumeros(numeros: string[], excetoBemId?: string) {
-  if (!numeros.length) return [];
-  return db
-    .selectDistinct({ id: bens.id, numero: bemNumeros.numero, descricao: bens.descricao, codigo: bens.codigo })
-    .from(bemNumeros)
-    .innerJoin(bens, eq(bens.id, bemNumeros.bemId))
-    .where(
-      and(
-        inArray(bemNumeros.numero, numeros),
-        excetoBemId ? sql`${bens.id} <> ${excetoBemId}` : undefined,
-      ),
-    );
-}
 
 /** Licenças já usadas, para sugerir no cadastro de computador. */
 export async function licencasUsadas() {

@@ -1,6 +1,6 @@
 // Rótulos, cores e validação dos bens. Sem dependências de servidor.
 import { z } from "zod";
-import type { Conservacao, OrigemBem, StatusBem } from "@/db/schema";
+import type { Conservacao, OrigemBem, StatusBem, TipoCategoria } from "@/db/schema";
 
 type Cor = "verde" | "azul" | "cinza" | "vermelho" | "amarelo";
 
@@ -32,8 +32,12 @@ export const rotuloConservacao = (c: Conservacao | null) =>
 export const rotuloOrigem = (o: OrigemBem) => ORIGENS.find((x) => x.valor === o)?.rotulo ?? o;
 
 export const MAX_FOTOS = 8;
-export const ehCategoriaComputador = (nome: string | null | undefined) =>
-  !!nome && nome.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase() === "computadores";
+
+export const TIPOS_CATEGORIA: { valor: TipoCategoria; rotulo: string }[] = [
+  { valor: "geral", rotulo: "Geral" },
+  { valor: "computador", rotulo: "Computador (nome na rede, licença, monitores)" },
+  { valor: "monitor", rotulo: "Monitor (pode ser ligado a um computador)" },
+];
 
 const textoOpcional = (max: number, rotulo: string) =>
   z
@@ -81,14 +85,16 @@ export const esquemaBem = z.object({
       nomeRede: textoOpcional(60, "Nome na rede"),
       licenca: textoOpcional(200, "Licença"),
       guiche: textoOpcional(40, "Guichê"),
+      /** "" = não informado (vira pendência). */
+      temMonitor: z.enum(["", "sim", "nao"]).transform((v) => (v ? v === "sim" : null)),
       monitores: listaDeNumeros,
     })
     .nullable(),
   fotos: z
     .array(z.object({ chave: z.string(), chaveMiniatura: z.string() }))
     .max(MAX_FOTOS, `No máximo ${MAX_FOTOS} fotos por bem.`),
-  /** A pessoa viu o aviso de número fora do padrão e quer salvar assim mesmo. */
-  aceitarForaDoPadrao: z.boolean().default(false),
+  /** Computador a que este monitor novo será ligado. */
+  monitorDe: z.object({ computadorId: z.uuid(), vinculoId: z.uuid().nullable() }).nullable().optional(),
 });
 
 export type DadosBem = z.input<typeof esquemaBem>;
@@ -98,6 +104,27 @@ export const esquemaMovimentacao = z.object({
   setorId: idOpcional,
   motivo: z.string().trim().min(3, "Informe o motivo da movimentação.").max(500, "Motivo muito longo."),
 });
+
+/** Limite de bens por preenchimento em lote. */
+export const MAX_LOTE = 5000;
+
+export const esquemaLote = z
+  .object({
+    ids: z.array(z.uuid("Bem inválido.")).min(1, "Selecione pelo menos um bem.").max(MAX_LOTE, "Bens demais de uma vez."),
+    localId: idOpcional,
+    setorId: idOpcional,
+    conservacao: z
+      .string()
+      .transform((v) => v || null)
+      .pipe(z.enum(["otimo", "bom", "regular", "ruim", "inservivel"]).nullable()),
+    temMonitor: z.enum(["", "sim", "nao"]).transform((v) => (v ? v === "sim" : null)),
+    motivo: z.string().trim().max(500, "Motivo muito longo."),
+    soVazios: z.boolean(),
+  })
+  .refine((l) => l.localId || l.setorId || l.conservacao || l.temMonitor !== null, "Escolha o que preencher.")
+  .refine((l) => !(l.localId || l.setorId) || l.motivo.length >= 3, "Informe o motivo da movimentação.");
+
+export type DadosLote = z.input<typeof esquemaLote>;
 
 const formatoData = new Intl.DateTimeFormat("pt-BR", {
   dateStyle: "short",
