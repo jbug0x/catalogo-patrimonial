@@ -2,12 +2,12 @@
 
 import { createContext, useContext, useEffect, useRef, useState, useTransition, type ReactNode } from "react";
 import { Campo, classesBotao, cx, Input, Select } from "@/components/ui";
-import { CONSERVACOES, type DadosLote } from "@/lib/bens";
+import { CONSERVACOES, STATUS, type DadosLote } from "@/lib/bens";
 import type { EstadoForm } from "@/lib/formularios";
 import { preencherEmLote } from "./actions";
 
 type Opcao = { id: string; nome: string };
-export type CampoLote = "setor" | "local" | "conservacao" | "temMonitor" | "semPatrimonio";
+export type CampoLote = "setor" | "local" | "status" | "conservacao" | "temMonitor" | "semPatrimonio";
 
 const Contexto = createContext<{ marcados: Set<string>; alternar: (id: string) => void } | null>(null);
 
@@ -22,7 +22,7 @@ export function SelecaoLote({
   idsDeTodos,
   setores,
   locais,
-  campos = ["setor", "local", "conservacao", "temMonitor", "semPatrimonio"],
+  campos = ["setor", "local", "status", "conservacao", "temMonitor", "semPatrimonio"],
   children,
 }: {
   idsDaPagina: string[];
@@ -65,6 +65,7 @@ export function SelecaoLote({
       setorId: txt("setorId"),
       localId: txt("localId"),
       conservacao: txt("conservacao") as DadosLote["conservacao"],
+      status: txt("status") as DadosLote["status"],
       temMonitor: txt("temMonitor") as DadosLote["temMonitor"],
       semPatrimonio: txt("semPatrimonio") === "sim",
       motivo: txt("motivo"),
@@ -80,6 +81,15 @@ export function SelecaoLote({
   const menu: Record<CampoLote, ReactNode> = {
     setor: <Menu key="setor" nome="setorId" rotulo="Setor" opcoes={setores.map((s) => [s.id, s.nome])} />,
     local: <Menu key="local" nome="localId" rotulo="Local (andar, sala)" opcoes={locais.map((l) => [l.id, l.nome])} />,
+    status: (
+      <Menu
+        key="status"
+        nome="status"
+        rotulo="Status"
+        dica="Troca o status de todos os marcados."
+        opcoes={STATUS.map((s) => [s.valor, s.rotulo])}
+      />
+    ),
     conservacao: (
       <Menu key="cons" nome="conservacao" rotulo="Estado de conservação" opcoes={CONSERVACOES.map((c) => [c.valor, c.rotulo])} />
     ),

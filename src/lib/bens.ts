@@ -149,13 +149,17 @@ export const esquemaLote = z
       .string()
       .transform((v) => v || null)
       .pipe(z.enum(["otimo", "bom", "regular", "ruim", "inservivel"]).nullable()),
+    status: z
+      .string()
+      .transform((v) => v || null)
+      .pipe(z.enum(["ativo", "guardado", "em_manutencao", "emprestado", "para_baixa", "baixado"]).nullable()),
     temMonitor: respostaMonitor,
     /** Marcar que não têm patrimônio (só vale para os que estão sem número). */
     semPatrimonio: z.boolean(),
     motivo: z.string().trim().max(500, "Motivo muito longo."),
     soVazios: z.boolean(),
   })
-  .refine((l) => l.localId || l.setorId || l.conservacao || l.temMonitor !== null || l.semPatrimonio, "Escolha o que preencher.")
+  .refine((l) => l.localId || l.setorId || l.conservacao || l.status || l.temMonitor !== null || l.semPatrimonio, "Escolha o que preencher.")
   .refine((l) => !(l.localId || l.setorId) || l.motivo.length >= 3, "Informe o motivo da movimentação.");
 
 export type DadosLote = z.input<typeof esquemaLote>;
