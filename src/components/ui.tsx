@@ -21,17 +21,25 @@ export function Campo({
   rotulo,
   htmlFor,
   dica,
+  pendente = false,
   children,
 }: {
   rotulo: string;
   htmlFor: string;
   dica?: string;
+  /** Obrigatório, mas dá para salvar sem: o bem fica com pendência. */
+  pendente?: boolean;
   children: ReactNode;
 }) {
   return (
     <div className="space-y-1.5">
       <label htmlFor={htmlFor} className="block text-sm font-medium text-slate-700">
         {rotulo}
+        {pendente && (
+          <span className="ml-1 text-amber-700" title="Se ficar em branco, vira pendência">
+            •
+          </span>
+        )}
       </label>
       {children}
       {dica && <p className="text-xs text-slate-500">{dica}</p>}

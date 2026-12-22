@@ -6,13 +6,41 @@ Sistema web, pensado para celular, de controle e vistoria do patrimônio de TI d
 
 ## Regras do patrimônio
 
-- Número padrão: `77` + 12 dígitos, sempre guardado como texto. Também são aceitos `009903/S`, números antigos de 5 a 7 dígitos e os de 4 dígitos do Sebrae. Qualquer outro só é salvo depois de confirmação e vira pendência.
+- Número padrão: `77` + 12 dígitos, sempre guardado como texto. Também são aceitos `009903/S`, números antigos de 5 a 7 dígitos e os de 4 dígitos do Sebrae. Qualquer outro é salvo e vira pendência.
 - Um bem pode ter um número principal e vários secundários (antigos). Bem sem número é identificado pelo código interno `BEM-000123`.
 - A importação **não corrige nada**: grava os dados como estão e lista o que precisa de revisão manual (pendências).
 
-## O que já funciona (Fase 1)
+## Pendências
 
-- **Importação** da planilha (`Admin > Importar planilha` ou `pnpm importar`): prévia antes de gravar (contagens, setores/locais/categorias, observações, pendências), bloqueio de arquivo já importado e relatório depois.
+Falta de dado ou conflito **nunca impede salvar**: o bem é gravado e fica sinalizado. As pendências são recalculadas a cada tela, então somem sozinhas quando o bem é corrigido.
+
+- **Todo bem** precisa de: número de patrimônio, número de série (ou outro código), setor, local e estado de conservação.
+- **Computador** precisa também de: número de série (outro código não basta), dizer se tem monitor secundário e, se tiver, o monitor cadastrado e vinculado. Se está na rede, também a licença.
+- **Conflitos:** patrimônio ou série repetidos, número fora do padrão, monitor não encontrado, ambíguo ou ligado a vários computadores.
+- O que faz um bem seguir as regras de computador ou de monitor é o **tipo da categoria** (`Admin > Categorias`), não o nome.
+- Cadastrar um monitor liga-o sozinho aos computadores que já citavam o número dele.
+
+### Preencher vários de uma vez
+
+Em **Bens** e em **Pendências** (setor, local, conservação e monitor secundário), marque os bens, ou todos os do filtro, e use **Preencher**. Por padrão só completa o que está em branco; para trocar o que já existe, marque "Substituir". Cada bem alterado ganha o próprio registro no histórico.
+
+## Resumo
+
+A tela **Resumo** mostra os bens por conservação, categoria, setor e local, os computadores por setor (com ou sem monitor secundário) e as pendências, em gráficos ou em tabela, com filtros. Clicar numa barra abre os bens dela. **Baixar Excel** gera as mesmas contas com os filtros da tela, mais as abas Pendências e Bens.
+
+## Importar planilha
+
+Em **Admin > Importar planilha**, serve qualquer `.xlsx`:
+
+1. **Arquivo.** O sistema procura as tabelas de todas as abas, inclusive com título em cima, uma abaixo da outra ou lado a lado.
+2. **Tabelas e colunas.** Marque as tabelas e confira o que é cada coluna (ou "Não importar"). O que a tabela não diz, como categoria ou setor, pode ser preenchido para todas as linhas. Se os títulos foram achados na linha errada, informe a linha certa.
+3. **Conferir e importar.** Mostra os primeiros bens, os avisos e as pendências. Só grava ao confirmar.
+
+Bens que já estão no sistema (mesmo patrimônio ou, sem ele, mesma série) ficam de fora, a menos que você desmarque a opção. A mesma tabela do mesmo arquivo não entra duas vezes, mas dá para importar uma tabela agora e outra depois. `pnpm importar` faz o mesmo aceitando todas as sugestões.
+
+## O que já funciona
+
+- **Importação** da planilha (`Admin > Importar planilha` ou `pnpm importar`): você escolhe as tabelas e diz o que é cada coluna, confere a prévia e só então grava. Veja [Importar planilha](#importar-planilha).
 - **Bens:** listagem com busca (número, código, série, nome na rede, descrição, marca, modelo, local, setor; sem diferenciar acentos), filtros e paginação; ficha completa; cadastro e edição com fotos; dados de computador (nome na rede, licença, guichê, monitores vinculados); status e origem.
 - **Movimentação** com motivo obrigatório e histórico (quem, quando, de onde, para onde).
 - **Auditoria** de toda criação, edição, movimentação, importação e alteração de cadastros.
@@ -82,7 +110,7 @@ src/
   db/schema.ts          tabelas
   lib/patrimonio.ts     formatos de número
   lib/pendencias.ts     regras de pendência (puras, testadas)
-  lib/importacao/       leitura da planilha, plano e gravação
+  lib/importacao/       leitura da planilha, detecção de tabelas, campos, plano e gravação
   lib/auditoria.ts      registro de auditoria
 tests/                  testes (vitest)
 drizzle/                migrações SQL
@@ -92,5 +120,5 @@ scripts/                migrar, criar admin, importar, CORS do R2
 ## Próximas fases
 
 2. Vistoria pelo celular com leitura de QR/código de barras.
-3. Painel, tela de pendências, etiquetas QR em PDF e exportações Excel.
+3. Etiquetas QR em PDF.
 4. Tela de auditoria, Docker revisado, backup e atualização.

@@ -4,10 +4,11 @@ import { eq, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { db } from "@/db";
-import { categorias, locais, setores } from "@/db/schema";
+import { categorias, locais, setores, tipoCategoriaEnum } from "@/db/schema";
 import { registrarAuditoria } from "@/lib/auditoria";
 import { exigirAdmin, ipDaRequisicao } from "@/lib/auth";
 import { ehViolacaoUnica, esquemaNome, primeiroErro, type EstadoForm } from "@/lib/formularios";
+import { tipoCategoriaPeloNome } from "@/lib/patrimonio";
 import { ehTipoCadastro, TIPOS_CADASTRO, type TipoCadastro } from "./tipos";
 
 const TABELAS = { setores, locais, categorias };
@@ -33,7 +34,13 @@ export async function criarCadastro(tipo: TipoCadastro, _: EstadoForm, dados: Fo
   if (!nome.success) return { erro: primeiroErro(nome.error) };
   const tabela = TABELAS[tipo];
   try {
-    const [novo] = await db.insert(tabela).values({ nome: nome.data }).returning({ id: tabela.id });
+    const [novo] =
+      tipo === "categorias"
+        ? await db
+            .insert(categorias)
+            .values({ nome: nome.data, tipo: tipoCategoriaPeloNome(nome.data) })
+            .returning({ id: categorias.id })
+        : await db.insert(tabela).values({ nome: nome.data }).returning({ id: tabela.id });
     await registrarAuditoria(db, {
       usuarioId: admin.id,
       entidade: TIPOS_CADASTRO[tipo].singular,
@@ -74,6 +81,27 @@ export async function renomearCadastro(tipo: TipoCadastro, id: string, _: Estado
     throw erro;
   }
   return concluir(tipo, "Nome alterado.");
+}
+
+/** Define se a categoria segue as regras de computador, de monitor ou nenhuma. */
+export async function mudarTipoCategoria(id: string, _: EstadoForm, dados: FormData): Promise<EstadoForm> {
+  const admin = await exigirAdmin();
+  const novo = z.enum(tipoCategoriaEnum.enumValues).safeParse(dados.get("tipoCategoria"));
+  if (!esquemaId.safeParse(id).success || !novo.success) return { erro: "Tipo inválido." };
+  const [antes] = await db.select({ nome: categorias.nome, tipo: categorias.tipo }).from(categorias).where(eq(categorias.id, id));
+  if (!antes) return { erro: "Registro não encontrado." };
+  if (antes.tipo === novo.data) return { sucesso: "Nada mudou." };
+  await db.update(categorias).set({ tipo: novo.data }).where(eq(categorias.id, id));
+  await registrarAuditoria(db, {
+    usuarioId: admin.id,
+    entidade: "categoria",
+    entidadeId: id,
+    acao: "editar",
+    antes: { Nome: antes.nome, Tipo: antes.tipo },
+    depois: { Nome: antes.nome, Tipo: novo.data },
+    ip: await ipDaRequisicao(),
+  });
+  return concluir("categorias", "Tipo alterado.");
 }
 
 /** Desativar esconde dos menus de cadastro; os bens que já usam continuam como estão. */

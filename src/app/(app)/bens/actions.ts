@@ -1,10 +1,11 @@
 "use server";
 
-import { and, eq, inArray, isNotNull, sql } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { db } from "@/db";
+import type { BdOuTransacao } from "@/db/conexao";
 import {
   bemNumeros,
   bens,
@@ -20,26 +21,26 @@ import { prepararUploadFoto, REGEX_CHAVE, removerArquivos } from "@/lib/armazena
 import { registrarAuditoria } from "@/lib/auditoria";
 import { exigirEditor, ipDaRequisicao } from "@/lib/auth";
 import {
-  ehCategoriaComputador,
   esquemaBem,
+  esquemaLote,
   esquemaMovimentacao,
   MAX_FOTOS,
   rotuloConservacao,
   rotuloOrigem,
   rotuloStatus,
   type DadosBem,
+  type DadosLote,
 } from "@/lib/bens";
-import { bensComNumeros } from "@/lib/consultas-bens";
 import { primeiroErro, type EstadoForm } from "@/lib/formularios";
+import { aplicarLote, ErroLote } from "@/lib/lote";
+import { ligarMonitor, resolverMonitores } from "@/lib/monitores";
 import { classificarNumero } from "@/lib/patrimonio";
 
 export type ResultadoSalvar = {
   erro?: string;
-  /** Bem que já usa o número digitado. */
-  bemExistente?: { id: string; rotulo: string };
-  /** Números fora do padrão: a pessoa pode confirmar e salvar assim mesmo. */
-  foraDoPadrao?: string[];
 };
+
+const rotuloSimNao = (v: boolean | null) => (v === null ? null : v ? "Sim" : "Não");
 
 /** Gera os destinos de envio para `quantidade` fotos novas. */
 export async function prepararFotos(quantidade: number) {
@@ -63,24 +64,11 @@ async function nomeDe(tabela: typeof locais | typeof setores | typeof categorias
   return l ?? null;
 }
 
-/** Resolve os números de monitor digitados para bens da categoria Monitores. */
-async function resolverMonitores(numeros: string[]) {
-  const ids: string[] = [];
-  for (const numero of numeros) {
-    const achados = await db
-      .selectDistinct({ id: bens.id })
-      .from(bemNumeros)
-      .innerJoin(bens, eq(bens.id, bemNumeros.bemId))
-      .innerJoin(categorias, eq(categorias.id, bens.categoriaId))
-      .where(and(eq(bemNumeros.numero, numero), sql`sem_acento(lower(${categorias.nome})) = 'monitores'`));
-    if (achados.length === 0) return { erro: `Nenhum monitor cadastrado com o número ${numero}.` };
-    if (achados.length > 1) return { erro: `O número ${numero} está em mais de um monitor. Resolva a duplicidade antes.` };
-    ids.push(achados[0].id);
-  }
-  return { ids: [...new Set(ids)] };
-}
-
-/** Cria (id = null) ou atualiza um bem. Em caso de sucesso, redireciona para a ficha dele. */
+/**
+ * Cria (id = null) ou atualiza um bem e redireciona para a ficha dele. Dado faltando ou em
+ * conflito (número repetido, fora do padrão, monitor não cadastrado…) não impede salvar:
+ * aparece nas pendências, calculadas a partir do que foi gravado.
+ */
 export async function salvarBem(id: string | null, dados: DadosBem): Promise<ResultadoSalvar> {
   const usuario = await exigirEditor();
   const ip = await ipDaRequisicao();
@@ -93,29 +81,21 @@ export async function salvarBem(id: string | null, dados: DadosBem): Promise<Res
 
   // Números: principal + secundários, sem repetir.
   const numeros = [...new Set([b.numeroPrincipal, ...b.numerosSecundarios].filter((n): n is string => !!n))];
-  if (!b.numeroPrincipal && b.numerosSecundarios.length) {
-    return { erro: "Informe o número principal antes dos outros números." };
-  }
-  const foraDoPadrao = numeros.filter((n) => classificarNumero(n, b.origem) === "fora_padrao");
-  if (foraDoPadrao.length && !b.aceitarForaDoPadrao) {
-    return {
-      erro: `${foraDoPadrao.join(", ")} não segue nenhum formato aceito. Confira o número ou marque a opção para salvar assim mesmo (ficará nas pendências).`,
-      foraDoPadrao,
-    };
-  }
-  const repetido = (await bensComNumeros(numeros, id ?? undefined))[0];
-  if (repetido) {
-    return {
-      erro: `O número ${repetido.numero} já está em outro bem.`,
-      bemExistente: { id: repetido.id, rotulo: `${repetido.codigo} · ${repetido.descricao}` },
-    };
-  }
-
-  const categoria = await nomeDe(categorias, b.categoriaId);
+  const [categoria] = b.categoriaId
+    ? await db.select({ nome: categorias.nome, tipo: categorias.tipo }).from(categorias).where(eq(categorias.id, b.categoriaId))
+    : [];
   if (b.categoriaId && !categoria) return { erro: "A categoria escolhida não existe." };
-  const ehPc = ehCategoriaComputador(categoria?.nome);
-  const monitores = ehPc && b.computador ? await resolverMonitores(b.computador.monitores) : { ids: [] };
-  if ("erro" in monitores) return { erro: monitores.erro };
+  const ehMonitor = categoria?.tipo === "monitor";
+  // Quem informa o monitor já disse que tem; quem diz que não tem não fica com monitor ligado.
+  const pc =
+    categoria?.tipo === "computador" && b.computador
+      ? {
+          ...b.computador,
+          temMonitor: b.computador.temMonitor === false ? false : b.computador.monitores.length ? true : b.computador.temMonitor,
+          monitores: b.computador.temMonitor === false ? [] : [...new Set(b.computador.monitores)],
+        }
+      : null;
+  const dadosPc = pc && { nomeRede: pc.nomeRede, licenca: pc.licenca, guiche: pc.guiche, temMonitor: pc.temMonitor };
 
   const valoresBem = {
     descricao: b.descricao,
@@ -130,16 +110,17 @@ export async function salvarBem(id: string | null, dados: DadosBem): Promise<Res
     atualizadoPor: usuario.id,
   };
   const linhasNumeros = (bemId: string) =>
-    numeros.map((numero, i) => ({
+    numeros.map((numero) => ({
       bemId,
       numero,
-      tipo: (i === 0 ? "principal" : "secundario") as "principal" | "secundario",
+      tipo: (numero === b.numeroPrincipal ? "principal" : "secundario") as "principal" | "secundario",
       formato: classificarNumero(numero, b.origem),
     }));
 
   // Retrato legível do bem, para a auditoria.
   const retrato = (onde?: { local: string | null; setor: string | null }) => ({
-    Números: numeros,
+    Patrimônio: b.numeroPrincipal,
+    "Outros números": numeros.filter((n) => n !== b.numeroPrincipal),
     Descrição: b.descricao,
     Categoria: categoria?.nome ?? null,
     Marca: b.marca,
@@ -150,15 +131,36 @@ export async function salvarBem(id: string | null, dados: DadosBem): Promise<Res
     Status: rotuloStatus(b.status).rotulo,
     Observação: b.observacao,
     ...(onde ? { Local: onde.local, Setor: onde.setor } : {}),
-    ...(ehPc && b.computador
+    ...(pc
       ? {
-          "Nome na rede": b.computador.nomeRede,
-          Licença: b.computador.licenca,
-          Guichê: b.computador.guiche,
-          Monitores: b.computador.monitores,
+          "Nome na rede": pc.nomeRede,
+          Licença: pc.licenca,
+          Guichê: pc.guiche,
+          "Tem monitor secundário": rotuloSimNao(pc.temMonitor),
+          Monitores: pc.monitores,
         }
       : {}),
   });
+
+  /** Liga o monitor recém-gravado e registra no histórico de cada computador. */
+  const ligar = async (tx: BdOuTransacao, monitorId: string) => {
+    if (!ehMonitor) return;
+    const pcs = await ligarMonitor(tx, monitorId, numeros, b.monitorDe);
+    if (!pcs.length) return;
+    const [m] = await tx.select({ codigo: bens.codigo }).from(bens).where(eq(bens.id, monitorId));
+    await registrarAuditoria(
+      tx,
+      ...pcs.map((pcId) => ({
+        usuarioId: usuario.id,
+        entidade: "bem",
+        entidadeId: pcId,
+        acao: "editar",
+        antes: { "Monitor ligado": null },
+        depois: { "Monitor ligado": b.numeroPrincipal ?? m.codigo },
+        ip,
+      })),
+    );
+  };
 
   // ---------------------------------------------------------------- cadastro
   if (id === null) {
@@ -173,17 +175,12 @@ export async function salvarBem(id: string | null, dados: DadosBem): Promise<Res
         .values({ ...valoresBem, localId: b.localId, setorId: b.setorId, criadoPor: usuario.id })
         .returning({ id: bens.id, codigo: bens.codigo });
       if (numeros.length) await tx.insert(bemNumeros).values(linhasNumeros(novo.id));
-      if (ehPc && b.computador) {
-        await tx.insert(computadores).values({
-          bemId: novo.id,
-          nomeRede: b.computador.nomeRede,
-          licenca: b.computador.licenca,
-          guiche: b.computador.guiche,
-        });
-        if (monitores.ids.length) {
-          await tx.insert(computadorMonitores).values(monitores.ids.map((monitorId) => ({ computadorId: novo.id, monitorId })));
-        }
+      if (pc && dadosPc) {
+        await tx.insert(computadores).values({ bemId: novo.id, ...dadosPc });
+        const vinculos = await resolverMonitores(tx, pc.monitores);
+        if (vinculos.length) await tx.insert(computadorMonitores).values(vinculos.map((v) => ({ computadorId: novo.id, ...v })));
       }
+      await ligar(tx, novo.id);
       if (b.fotos.length) {
         await tx.insert(fotosBem).values(b.fotos.map((f) => ({ ...f, bemId: novo.id, criadoPor: usuario.id })));
       }
@@ -197,7 +194,7 @@ export async function salvarBem(id: string | null, dados: DadosBem): Promise<Res
       });
       return novo.id;
     });
-    revalidatePath("/bens");
+    revalidatePath("/", "layout");
     redirect(`/bens/${novoId}?salvo=criado`);
   }
 
@@ -232,24 +229,23 @@ export async function salvarBem(id: string | null, dados: DadosBem): Promise<Res
       .from(fotosBem)
       .where(eq(fotosBem.bemId, id)),
   ]);
-  const numerosAntes = [
-    ...numerosAtuais.filter((n) => n.tipo === "principal"),
-    ...numerosAtuais.filter((n) => n.tipo === "secundario"),
-  ].map((n) => n.numero);
+  const principalAntes = numerosAtuais.find((n) => n.tipo === "principal")?.numero ?? null;
+  const outrosAntes = numerosAtuais.filter((n) => n.tipo === "secundario").map((n) => n.numero);
   const monitoresAntes = await Promise.all(
-    linksAtuais
-      .filter((l) => l.monitorId)
-      .map(async (l) => {
-        const [n] = await db
-          .select({ numero: bemNumeros.numero })
-          .from(bemNumeros)
-          .where(and(eq(bemNumeros.bemId, l.monitorId!), eq(bemNumeros.tipo, "principal")));
-        return n?.numero ?? "?";
-      }),
+    linksAtuais.map(async (l) => {
+      if (!l.monitorId) return l.valorOriginal ?? "";
+      const [m] = await db
+        .select({ codigo: bens.codigo, numero: bemNumeros.numero })
+        .from(bens)
+        .leftJoin(bemNumeros, and(eq(bemNumeros.bemId, bens.id), eq(bemNumeros.tipo, "principal")))
+        .where(eq(bens.id, l.monitorId));
+      return m?.numero ?? m?.codigo ?? "";
+    }),
   );
 
   const antes: Record<string, unknown> = {
-    Números: numerosAntes,
+    Patrimônio: principalAntes,
+    "Outros números": outrosAntes,
     Descrição: atual.descricao,
     Categoria: atual.categoria,
     Marca: atual.marca,
@@ -264,6 +260,7 @@ export async function salvarBem(id: string | null, dados: DadosBem): Promise<Res
           "Nome na rede": pcAtual[0].nomeRede,
           Licença: pcAtual[0].licenca,
           Guichê: pcAtual[0].guiche,
+          "Tem monitor secundário": rotuloSimNao(pcAtual[0].temMonitor),
           Monitores: monitoresAntes,
         }
       : {}),
@@ -293,36 +290,27 @@ export async function salvarBem(id: string | null, dados: DadosBem): Promise<Res
   await db.transaction(async (tx) => {
     await tx.update(bens).set(valoresBem).where(eq(bens.id, id));
 
-    if (!igual(numerosAntes, numeros)) {
+    if ("Patrimônio" in mudancasDepois || "Outros números" in mudancasDepois || atual.origem !== b.origem) {
       await tx.delete(bemNumeros).where(eq(bemNumeros.bemId, id));
       if (numeros.length) await tx.insert(bemNumeros).values(linhasNumeros(id));
     }
 
-    if (ehPc && b.computador) {
+    if (pc && dadosPc) {
       await tx
         .insert(computadores)
-        .values({ bemId: id, nomeRede: b.computador.nomeRede, licenca: b.computador.licenca, guiche: b.computador.guiche })
-        .onConflictDoUpdate({
-          target: computadores.bemId,
-          set: { nomeRede: b.computador.nomeRede, licenca: b.computador.licenca, guiche: b.computador.guiche },
-        });
-      const novos = monitores.ids;
-      // Vínculos feitos trocam tudo; sem monitor digitado, o valor da planilha sem vínculo é mantido.
-      await tx
-        .delete(computadorMonitores)
-        .where(
-          and(
-            eq(computadorMonitores.computadorId, id),
-            novos.length ? undefined : isNotNull(computadorMonitores.monitorId),
-          ),
-        );
-      if (novos.length) {
-        await tx.insert(computadorMonitores).values(novos.map((monitorId) => ({ computadorId: id, monitorId })));
+        .values({ bemId: id, ...dadosPc })
+        .onConflictDoUpdate({ target: computadores.bemId, set: dadosPc });
+      if ("Monitores" in mudancasDepois) {
+        const ligados = linksAtuais.flatMap((l) => (l.monitorId ? [l.monitorId] : []));
+        const vinculos = await resolverMonitores(tx, pc.monitores, ligados);
+        await tx.delete(computadorMonitores).where(eq(computadorMonitores.computadorId, id));
+        if (vinculos.length) await tx.insert(computadorMonitores).values(vinculos.map((v) => ({ computadorId: id, ...v })));
       }
     } else if (pcAtual[0]) {
       // Deixou de ser computador: os dados de computador saem junto.
       await tx.delete(computadores).where(eq(computadores.bemId, id));
     }
+    await ligar(tx, id);
 
     if (fotosRemovidas.length) {
       await tx.delete(fotosBem).where(and(eq(fotosBem.bemId, id), inArray(fotosBem.id, fotosRemovidas.map((f) => f.id))));
@@ -343,7 +331,7 @@ export async function salvarBem(id: string | null, dados: DadosBem): Promise<Res
   });
 
   await removerArquivos(fotosRemovidas.flatMap((f) => [f.chave, f.chaveMiniatura]));
-  revalidatePath("/bens");
+  revalidatePath("/", "layout");
   redirect(`/bens/${id}?salvo=editado`);
 }
 
@@ -392,6 +380,29 @@ export async function moverBem(id: string, _: EstadoForm, dados: FormData): Prom
       ip,
     });
   });
-  revalidatePath("/bens");
+  revalidatePath("/", "layout");
   redirect(`/bens/${id}?salvo=movido`);
+}
+
+/** Preenche local, setor, conservação e/ou monitor de vários bens de uma vez. */
+export async function preencherEmLote(dados: DadosLote): Promise<EstadoForm> {
+  const usuario = await exigirEditor();
+  const r = esquemaLote.safeParse(dados);
+  if (!r.success) return { erro: primeiroErro(r.error) };
+  const { ids, ...mudancas } = r.data;
+  let resultado;
+  try {
+    resultado = await aplicarLote(db, ids, mudancas, { usuarioId: usuario.id, ip: await ipDaRequisicao() });
+  } catch (erro) {
+    if (erro instanceof ErroLote) return { erro: erro.message };
+    throw erro;
+  }
+  revalidatePath("/", "layout");
+  const { alterados, iguais } = resultado;
+  const bensTxt = (n: number) => (n === 1 ? "1 bem" : `${n} bens`);
+  return {
+    sucesso: `${bensTxt(alterados)} ${alterados === 1 ? "preenchido" : "preenchidos"}.${
+      iguais ? ` ${bensTxt(iguais)} ${iguais === 1 ? "ficou" : "ficaram"} como ${iguais === 1 ? "estava" : "estavam"}.` : ""
+    }`,
+  };
 }

@@ -59,6 +59,8 @@ export function FormAcao({
   return (
     <form
       ref={formRef}
+      // Sem JavaScript o envio cai aqui, por POST; sem isto iria por GET, com a senha na URL.
+      action={executar}
       className={className}
       onInput={() => visivel && setEstadoOculto(estado)}
       onSubmit={(e) => {

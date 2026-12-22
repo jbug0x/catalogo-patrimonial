@@ -6,7 +6,10 @@ import { Cartao, classesBotao, Selo } from "@/components/ui";
 import { exigirUsuario } from "@/lib/auth";
 import { formatarData, rotuloConservacao, rotuloOrigem, rotuloStatus } from "@/lib/bens";
 import { obterBem } from "@/lib/consultas-bens";
+import { db } from "@/db";
 import { FORMATOS } from "@/lib/patrimonio";
+import { TIPOS_PENDENCIA } from "@/lib/pendencias";
+import { painelDePendencias } from "@/lib/pendencias-bd";
 import { podeEditar } from "@/lib/perfis";
 
 export const metadata: Metadata = { title: "Bem" };
@@ -40,11 +43,12 @@ export default async function PaginaBem({ params, searchParams }: PageProps<"/be
   const { salvo } = await searchParams;
   if (!z.uuid().safeParse(id).success) notFound();
 
-  const bem = await obterBem(id);
+  const [bem, painel] = await Promise.all([obterBem(id), painelDePendencias(db)]);
   if (!bem) notFound();
 
   const principal = bem.numeros.find((n) => n.tipo === "principal");
   const secundarios = bem.numeros.filter((n) => n.tipo === "secundario");
+  const pendencias = painel.porBem.get(id) ?? [];
   const status = rotuloStatus(bem.status);
   const editor = podeEditar(usuario.perfil);
   const aviso = typeof salvo === "string" ? AVISOS[salvo] : undefined;
@@ -55,7 +59,7 @@ export default async function PaginaBem({ params, searchParams }: PageProps<"/be
     ["Modelo", bem.modelo],
     ["Nº de série", bem.numSerie],
     ["Local", bem.local],
-    ["Setor responsável", bem.setor],
+    ["Setor", bem.setor],
     ["Origem", rotuloOrigem(bem.origem)],
     ["Conservação", rotuloConservacao(bem.conservacao)],
   ];
@@ -107,6 +111,43 @@ export default async function PaginaBem({ params, searchParams }: PageProps<"/be
           </div>
         )}
       </header>
+
+      {pendencias.length > 0 && (
+        <section className="mb-4 rounded-xl border border-amber-300 bg-amber-50 p-4" aria-labelledby="titulo-pendencias">
+          <h2 id="titulo-pendencias" className="font-medium text-amber-950">
+            {pendencias.length === 1 ? "1 pendência" : `${pendencias.length} pendências`}
+          </h2>
+          <ul className="mt-2 space-y-2 text-sm text-amber-950">
+            {pendencias.map((p) => {
+              const outros = p.bemIds.filter((x) => x !== id);
+              const mover = p.tipo === "sem_setor" || p.tipo === "sem_localizacao";
+              return (
+                <li key={p.chave}>
+                  <p>
+                    <b className="font-medium">{TIPOS_PENDENCIA[p.tipo]}</b>
+                    {editor && (
+                      <Link href={`/bens/${id}/${mover ? "mover" : "editar"}`} className="ml-2 text-blue-800 underline">
+                        {mover ? "Informar" : "Corrigir"}
+                      </Link>
+                    )}
+                  </p>
+                  {(outros.length > 0 || p.numero) && <p className="text-amber-900">{p.descricao}</p>}
+                  {p.sugestao && <p className="text-xs text-blue-900">💡 {p.sugestao}</p>}
+                  {outros.length > 0 && (
+                    <p className="flex flex-wrap gap-x-3">
+                      {outros.map((o) => (
+                        <Link key={o} href={`/bens/${o}`} className="text-blue-800 underline">
+                          {painel.bens.get(o)?.codigo} · {painel.bens.get(o)?.rotulo}
+                        </Link>
+                      ))}
+                    </p>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      )}
 
       <div className="grid gap-4 lg:grid-cols-[1fr_22rem]">
         <div className="space-y-4">
@@ -169,9 +210,13 @@ export default async function PaginaBem({ params, searchParams }: PageProps<"/be
                   <dd className="mt-0.5 break-all text-slate-900">{bem.computador.licenca || "—"}</dd>
                 </div>
                 <div className="col-span-2">
-                  <dt className="text-slate-500">Monitores</dt>
+                  <dt className="text-slate-500">Monitor secundário</dt>
                   <dd className="mt-1 space-y-1">
-                    {bem.computador.monitores.length === 0 && <span className="text-slate-900">—</span>}
+                    {bem.computador.monitores.length === 0 && (
+                      <p className="text-slate-900">
+                        {bem.computador.temMonitor === null ? "Não informado" : bem.computador.temMonitor ? "Tem, mas não cadastrado" : "Não tem"}
+                      </p>
+                    )}
                     {bem.computador.monitores.map((m) =>
                       m.monitorId ? (
                         <Link key={m.id} href={`/bens/${m.monitorId}`} className="block text-blue-700 underline">
@@ -179,9 +224,19 @@ export default async function PaginaBem({ params, searchParams }: PageProps<"/be
                         </Link>
                       ) : (
                         <p key={m.id} className="text-amber-800">
-                          Sem vínculo · na planilha: <span className="font-mono">{m.valorOriginal || "(vazio)"}</span>
+                          Sem vínculo · informado: <span className="font-mono">{m.valorOriginal || "(vazio)"}</span>
+                          {editor && (
+                            <Link href={`/bens/novo?monitorDe=${bem.id}&vinculo=${m.id}`} className="ml-2 text-blue-700 underline">
+                              Cadastrar este monitor
+                            </Link>
+                          )}
                         </p>
                       ),
+                    )}
+                    {editor && bem.computador.temMonitor !== false && !bem.computador.monitores.some((m) => !m.monitorId) && (
+                      <Link href={`/bens/novo?monitorDe=${bem.id}`} className="block text-blue-700 underline">
+                        + Cadastrar monitor deste computador
+                      </Link>
                     )}
                   </dd>
                 </div>

@@ -1,11 +1,15 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Cartao, classesBotao, cx, Input, Select, Selo, Titulo } from "@/components/ui";
+import { db } from "@/db";
 import { exigirUsuario } from "@/lib/auth";
-import { ORIGENS, rotuloStatus, STATUS } from "@/lib/bens";
-import { BENS_POR_PAGINA, lerFiltros, listarBens, opcoesDeCadastro, queryDosFiltros } from "@/lib/consultas-bens";
+import { rotuloStatus } from "@/lib/bens";
+import { BENS_POR_PAGINA, idsDoFiltro, lerFiltros, listarBens, opcoesDeCadastro, queryDosFiltros } from "@/lib/consultas-bens";
+import { painelDePendencias } from "@/lib/pendencias-bd";
 import { podeEditar } from "@/lib/perfis";
 import { FormFiltros } from "./form-filtros";
+import { MenusFiltro } from "./menus-filtro";
+import { MarcarBem, SelecaoLote } from "./selecao-lote";
 
 export const metadata: Metadata = { title: "Bens" };
 
@@ -13,16 +17,79 @@ export default async function PaginaBens({ searchParams }: PageProps<"/bens">) {
   const usuario = await exigirUsuario();
   const sp = await searchParams;
   const { filtros, parametros } = lerFiltros(sp);
-  const pagina = Math.max(1, Math.trunc(Number(sp.pagina)) || 1);
+  let pagina = Math.max(1, Math.trunc(Number(sp.pagina)) || 1);
 
-  const [{ linhas, total }, opcoes] = await Promise.all([listarBens(filtros, pagina), opcoesDeCadastro(false)]);
+  const { porBem } = await painelDePendencias(db);
+  if (parametros.pendentes) filtros.ids = [...porBem.keys()];
+  const editor = podeEditar(usuario.perfil);
+  const [primeira, opcoes, idsDeTodos] = await Promise.all([
+    listarBens(filtros, pagina),
+    opcoesDeCadastro(false),
+    editor ? idsDoFiltro(filtros) : [],
+  ]);
+  const total = primeira.total;
+  let linhas = primeira.linhas;
   const totalPaginas = Math.max(1, Math.ceil(total / BENS_POR_PAGINA));
+  // Depois de preencher em lote a lista filtrada pode encolher: mostra a última página que existe.
+  if (pagina > totalPaginas) {
+    pagina = totalPaginas;
+    linhas = (await listarBens(filtros, pagina)).linhas;
+  }
   const filtrando = Object.values(parametros).some(Boolean);
   const linkPagina = (p: number) => {
     const s = queryDosFiltros(parametros, p > 1 ? { pagina: String(p) } : {});
     return s ? `/bens?${s}` : "/bens";
   };
   const plural = total === 1 ? "bem" : "bens";
+
+  const ativos = <T extends { ativo: boolean }>(l: T[]) => l.filter((x) => x.ativo);
+  const lista = linhas.length === 0 ? (
+    <p className="py-10 text-center text-sm text-slate-500">
+      {filtrando ? "Nenhum bem encontrado com esses filtros." : "Nenhum bem cadastrado ainda."}
+    </p>
+  ) : (
+    <Cartao className="p-0 sm:p-0">
+      <ul className="divide-y divide-slate-100">
+        {linhas.map((b) => {
+          const st = rotuloStatus(b.status);
+          return (
+            <li key={b.id} className="flex items-center">
+              <MarcarBem id={b.id} rotulo={b.numero ?? b.codigo} />
+              <Link href={`/bens/${b.id}`} className="flex min-w-0 flex-1 items-center gap-3 px-3 py-2.5 hover:bg-slate-50">
+                {b.miniatura && (
+                  <div className="size-12 shrink-0 overflow-hidden rounded-lg bg-slate-100">
+                    {/* eslint-disable-next-line @next/next/no-img-element -- foto protegida por login */}
+                    <img src={`/${b.miniatura}`} alt="" className="size-full object-cover" loading="lazy" />
+                  </div>
+                )}
+                <div className="min-w-0 flex-1">
+                  <p className="truncate font-medium text-slate-900">
+                    {b.numero ?? <span className="text-amber-700">Sem patrimônio</span>}
+                    <span className="ml-2 text-xs font-normal text-slate-400">{b.codigo}</span>
+                  </p>
+                  <p className="truncate text-sm text-slate-700">
+                    {b.nomeRede ? `${b.nomeRede} · ${b.descricao}` : b.descricao}
+                  </p>
+                  <p className="truncate text-xs text-slate-500">
+                    {[b.categoria, b.local ?? "sem local", b.setor].filter(Boolean).join(" · ")}
+                  </p>
+                </div>
+                <div className="flex shrink-0 flex-col items-end gap-1">
+                  {porBem.has(b.id) && (
+                    <Selo cor="amarelo">
+                      {porBem.get(b.id)!.length} {porBem.get(b.id)!.length === 1 ? "pendência" : "pendências"}
+                    </Selo>
+                  )}
+                  {b.status !== "ativo" && <Selo cor={st.cor}>{st.rotulo}</Selo>}
+                  {b.origem === "sebrae" && <Selo cor="azul">Sebrae</Selo>}
+                </div>
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
+    </Cartao>
+  );
 
   return (
     <>
@@ -32,7 +99,7 @@ export default async function PaginaBens({ searchParams }: PageProps<"/bens">) {
             Bens
           </Titulo>
         </div>
-        {podeEditar(usuario.perfil) && (
+        {editor && (
           <Link href="/bens/novo" className={classesBotao("primario")}>
             + Novo
           </Link>
@@ -61,93 +128,28 @@ export default async function PaginaBens({ searchParams }: PageProps<"/bens">) {
               )}
             </div>
           </div>
-          <div className="mt-2 grid grid-cols-2 gap-2 lg:grid-cols-5">
-            <Select name="categoria" defaultValue={parametros.categoria} aria-label="Categoria">
-              <option value="">Todas as categorias</option>
-              {opcoes.categorias.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.nome}
-                </option>
-              ))}
-            </Select>
-            <Select name="local" defaultValue={parametros.local} aria-label="Local">
-              <option value="">Todos os locais</option>
-              <option value="sem">Sem local</option>
-              {opcoes.locais.map((l) => (
-                <option key={l.id} value={l.id}>
-                  {l.nome}
-                </option>
-              ))}
-            </Select>
-            <Select name="setor" defaultValue={parametros.setor} aria-label="Setor">
-              <option value="">Todos os setores</option>
-              <option value="sem">Sem setor</option>
-              {opcoes.setores.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.nome}
-                </option>
-              ))}
-            </Select>
-            <Select name="status" defaultValue={parametros.status} aria-label="Status">
-              <option value="">Todos os status</option>
-              {STATUS.map((s) => (
-                <option key={s.valor} value={s.valor}>
-                  {s.rotulo}
-                </option>
-              ))}
-            </Select>
-            <Select name="origem" defaultValue={parametros.origem} aria-label="Origem">
-              <option value="">Todas as origens</option>
-              {ORIGENS.map((o) => (
-                <option key={o.valor} value={o.valor}>
-                  {o.rotulo}
-                </option>
-              ))}
+          <div className="mt-2 grid grid-cols-2 gap-2 lg:grid-cols-4">
+            <MenusFiltro parametros={parametros} opcoes={opcoes} />
+            <Select name="pendentes" defaultValue={parametros.pendentes} aria-label="Pendências">
+              <option value="">Com e sem pendência</option>
+              <option value="1">Só com pendência</option>
             </Select>
           </div>
         </FormFiltros>
       </Cartao>
 
-      {linhas.length === 0 ? (
-        <p className="py-10 text-center text-sm text-slate-500">
-          {filtrando ? "Nenhum bem encontrado com esses filtros." : "Nenhum bem cadastrado ainda."}
-        </p>
+      {editor ? (
+        <SelecaoLote
+          key={queryDosFiltros(parametros)}
+          idsDaPagina={linhas.map((b) => b.id)}
+          idsDeTodos={idsDeTodos}
+          setores={ativos(opcoes.setores)}
+          locais={ativos(opcoes.locais)}
+        >
+          {lista}
+        </SelecaoLote>
       ) : (
-        <Cartao className="p-0 sm:p-0">
-          <ul className="divide-y divide-slate-100">
-            {linhas.map((b) => {
-              const st = rotuloStatus(b.status);
-              return (
-                <li key={b.id}>
-                  <Link href={`/bens/${b.id}`} className="flex items-center gap-3 px-3 py-2.5 hover:bg-slate-50">
-                    {b.miniatura && (
-                      <div className="size-12 shrink-0 overflow-hidden rounded-lg bg-slate-100">
-                        {/* eslint-disable-next-line @next/next/no-img-element -- foto protegida por login */}
-                        <img src={`/${b.miniatura}`} alt="" className="size-full object-cover" loading="lazy" />
-                      </div>
-                    )}
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate font-medium text-slate-900">
-                        {b.numero ?? <span className="text-amber-700">Sem patrimônio</span>}
-                        <span className="ml-2 text-xs font-normal text-slate-400">{b.codigo}</span>
-                      </p>
-                      <p className="truncate text-sm text-slate-700">
-                        {b.nomeRede ? `${b.nomeRede} · ${b.descricao}` : b.descricao}
-                      </p>
-                      <p className="truncate text-xs text-slate-500">
-                        {[b.categoria, b.local ?? "sem local", b.setor].filter(Boolean).join(" · ")}
-                      </p>
-                    </div>
-                    <div className="flex shrink-0 flex-col items-end gap-1">
-                      {b.status !== "ativo" && <Selo cor={st.cor}>{st.rotulo}</Selo>}
-                      {b.origem === "sebrae" && <Selo cor="azul">Sebrae</Selo>}
-                    </div>
-                  </Link>
-                </li>
-              );
-            })}
-          </ul>
-        </Cartao>
+        lista
       )}
 
       {totalPaginas > 1 && (

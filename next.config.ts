@@ -1,8 +1,18 @@
+import { networkInterfaces } from "node:os";
 import type { NextConfig } from "next";
+
+// Endereços desta máquina na rede: sem eles o `next dev` bloqueia o JavaScript
+// de quem abre o app por http://<ip>:3000 (ex.: testando no celular).
+const ipsLocais = Object.values(networkInterfaces())
+  .flatMap((lista) => lista ?? [])
+  .filter((i) => i.family === "IPv4" && !i.internal)
+  .map((i) => i.address);
 
 const nextConfig: NextConfig = {
   // Gera um servidor Node enxuto em .next/standalone, usado pela imagem Docker.
   output: "standalone",
+  // Só vale para o `next dev`.
+  allowedDevOrigins: ipsLocais,
   experimental: {
     // A planilha de importação vai por Server Action; o padrão (1 MB) é pouco.
     serverActions: { bodySizeLimit: "10mb" },

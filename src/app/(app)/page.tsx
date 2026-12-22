@@ -5,12 +5,14 @@ import { db } from "@/db";
 import { bens, categorias } from "@/db/schema";
 import { exigirUsuario } from "@/lib/auth";
 import { rotuloStatus, STATUS } from "@/lib/bens";
+import { painelDePendencias } from "@/lib/pendencias-bd";
 import { podeEditar } from "@/lib/perfis";
 
 export default async function PaginaInicio() {
   const usuario = await exigirUsuario();
 
-  const [[total], porStatus, porCategoria, [semLocal]] = await Promise.all([
+  const [painel, [total], porStatus, porCategoria, [semLocal]] = await Promise.all([
+    painelDePendencias(db),
     db.select({ n: count() }).from(bens),
     db.select({ status: bens.status, n: count() }).from(bens).groupBy(bens.status),
     db
@@ -49,6 +51,16 @@ export default async function PaginaInicio() {
           )}
         </Cartao>
       ) : (
+        <>
+        {painel.pendencias.length > 0 && (
+          <Link href="/pendencias" className="mb-4 block rounded-xl border border-amber-300 bg-amber-50 p-4 hover:border-amber-400">
+            <p className="font-medium text-amber-950">
+              {painel.pendencias.length.toLocaleString("pt-BR")} {painel.pendencias.length === 1 ? "pendência" : "pendências"} em{" "}
+              {painel.porBem.size.toLocaleString("pt-BR")} {painel.porBem.size === 1 ? "bem" : "bens"}
+            </p>
+            <p className="text-sm text-amber-900">Ver o que falta preencher ou corrigir ›</p>
+          </Link>
+        )}
         <div className="grid gap-4 sm:grid-cols-2">
           <Cartao>
             <Link href="/bens" className="block">
@@ -92,6 +104,7 @@ export default async function PaginaInicio() {
             </ul>
           </Cartao>
         </div>
+        </>
       )}
     </>
   );

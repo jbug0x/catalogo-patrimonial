@@ -1,22 +1,53 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { z } from "zod";
 import { Titulo } from "@/components/ui";
 import { exigirEditor } from "@/lib/auth";
-import { licencasUsadas, opcoesDeCadastro } from "@/lib/consultas-bens";
-import { FormBem } from "../form-bem";
+import { licencasUsadas, obterBem, opcoesDeCadastro } from "@/lib/consultas-bens";
+import { ehSemPatrimonio } from "@/lib/patrimonio";
+import { FormBem, type InicialBem } from "../form-bem";
 
 export const metadata: Metadata = { title: "Novo bem" };
 
-export default async function PaginaNovoBem() {
+const uuid = (v: unknown) => z.uuid().safeParse(v).data;
+
+/** `?monitorDe=<computador>&vinculo=<linha>`: abre pronto para cadastrar o monitor daquele computador. */
+export default async function PaginaNovoBem({ searchParams }: PageProps<"/bens/novo">) {
   await exigirEditor();
-  const [opcoes, licencas] = await Promise.all([opcoesDeCadastro(), licencasUsadas()]);
+  const sp = await searchParams;
+  const pcId = uuid(sp.monitorDe);
+  const [opcoes, licencas, pc] = await Promise.all([opcoesDeCadastro(), licencasUsadas(), pcId ? obterBem(pcId) : null]);
+
+  let inicial: InicialBem | undefined;
+  if (pc?.computador) {
+    const vinculo = pc.computador.monitores.find((m) => m.id === sp.vinculo && !m.monitorId);
+    const valor = vinculo?.valorOriginal ?? "";
+    inicial = {
+      // "X" e "SEM PATRIMÔNIO" querem dizer que existe monitor, mas não se sabe o número.
+      numeroPrincipal: /^x$/i.test(valor) || ehSemPatrimonio(valor) ? "" : valor,
+      categoriaId: opcoes.categorias.find((c) => c.tipo === "monitor")?.id,
+      localId: pc.localId ?? "",
+      setorId: pc.setorId ?? "",
+      monitorDe: { computadorId: pc.id, vinculoId: vinculo?.id ?? null },
+    };
+  }
+  const nomePc = pc?.computador?.nomeRede ?? pc?.codigo;
+
   return (
     <div className="max-w-3xl">
-      <Link href="/bens" className="mb-3 inline-block text-sm text-blue-700">
-        ‹ Bens
+      <Link href={inicial ? `/bens/${pc!.id}` : "/bens"} className="mb-3 inline-block text-sm text-blue-700">
+        ‹ {inicial ? nomePc : "Bens"}
       </Link>
-      <Titulo>Novo bem</Titulo>
-      <FormBem categorias={opcoes.categorias} locais={opcoes.locais} setores={opcoes.setores} licencas={licencas} />
+      <Titulo descricao={inicial ? `Ao salvar, ele fica ligado ao computador ${nomePc}.` : undefined}>
+        {inicial ? "Novo monitor" : "Novo bem"}
+      </Titulo>
+      <FormBem
+        categorias={opcoes.categorias}
+        locais={opcoes.locais}
+        setores={opcoes.setores}
+        licencas={licencas}
+        inicial={inicial}
+      />
     </div>
   );
 }

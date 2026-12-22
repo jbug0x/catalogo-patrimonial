@@ -22,8 +22,10 @@ function hashToken(token: string) {
 }
 
 function cookieSeguro() {
-  if (process.env.COOKIE_SEGURO) return process.env.COOKIE_SEGURO === "true";
-  return process.env.NODE_ENV === "production";
+  // Em desenvolvimento o acesso é por http; com Secure, o navegador descartaria
+  // o cookie de quem abre pelo IP da rede.
+  if (process.env.NODE_ENV !== "production") return false;
+  return process.env.COOKIE_SEGURO !== "false";
 }
 
 export async function criarSessao(usuarioId: string) {

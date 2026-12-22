@@ -13,7 +13,7 @@ import { pendenciasDoBanco } from "@/lib/pendencias-bd";
 
 export const metadata: Metadata = { title: "Relatório da importação" };
 
-type Resumo = { abas: { aba: string; bens: number }[]; abasIgnoradas: string[]; bens: number; setores: number; locais: number; categorias: number };
+type Resumo = { abas: { aba: string; bens: number }[]; abasIgnoradas: string[]; bens: number; setores: number; locais: number; categorias: number; jaExistentes?: number };
 
 export default async function PaginaRelatorioImportacao({ params }: PageProps<"/admin/importar/[id]">) {
   await exigirAdmin();
@@ -67,6 +67,7 @@ export default async function PaginaRelatorioImportacao({ params }: PageProps<"/
         </table>
         <p className="mt-2 text-xs text-slate-500">
           {resumo.setores} setores, {resumo.locais} locais e {resumo.categorias} categorias na planilha.
+          {!!resumo.jaExistentes && ` ${resumo.jaExistentes} linhas ficaram de fora porque o bem já estava no sistema.`}
           {resumo.abasIgnoradas.length > 0 && ` Abas ignoradas: ${resumo.abasIgnoradas.join(", ")}.`}
         </p>
       </Cartao>

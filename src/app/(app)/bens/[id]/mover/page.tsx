@@ -43,7 +43,7 @@ export default async function PaginaMoverBem({ params }: PageProps<"/bens/[id]/m
               ))}
             </Select>
           </Campo>
-          <Campo rotulo="Setor responsável" htmlFor="setorId">
+          <Campo rotulo="Setor" htmlFor="setorId">
             <Select id="setorId" name="setorId" defaultValue={bem.setorId ?? ""}>
               <option value="">(sem setor)</option>
               {comAtual(opcoes.setores, bem.setorId, bem.setor).map((s) => (
@@ -54,7 +54,7 @@ export default async function PaginaMoverBem({ params }: PageProps<"/bens/[id]/m
             </Select>
           </Campo>
           <Campo rotulo="Motivo *" htmlFor="motivo" dica="Ex.: troca de estação de trabalho, manutenção, devolução.">
-            <Textarea id="motivo" name="motivo" rows={2} minLength={3} maxLength={500} required />
+            <Textarea id="motivo" name="motivo" rows={2} minLength={3} maxLength={500} required defaultValue={!bem.localId || !bem.setorId ? "Preenchimento de local/setor que faltava" : undefined} />
           </Campo>
           <BotaoEnviar className="w-full">Registrar movimentação</BotaoEnviar>
         </FormAcao>

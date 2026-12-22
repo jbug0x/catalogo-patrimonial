@@ -7,9 +7,10 @@ import { sair } from "../login/actions";
 const ICONES = {
   inicio: "M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z",
   bens: "M21 8 12 3 3 8v8l9 5 9-5zM3 8l9 5 9-5M12 13v8",
+  pendencias: "M12 4 2.5 20h19zM12 10v4M12 17v.01",
+  resumo: "M4 20h16M7 20v-7M12 20V5M17 20v-10",
   admin:
     "M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z",
-  conta: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0",
 };
 
 export default async function LayoutApp({ children }: LayoutProps<"/">) {
@@ -18,8 +19,9 @@ export default async function LayoutApp({ children }: LayoutProps<"/">) {
   const itens: ItemNav[] = [
     { href: "/", rotulo: "Início", icone: ICONES.inicio },
     { href: "/bens", rotulo: "Bens", icone: ICONES.bens },
+    { href: "/pendencias", rotulo: "Pendências", icone: ICONES.pendencias },
+    { href: "/resumo", rotulo: "Resumo", icone: ICONES.resumo },
     ...(usuario.perfil === "administrador" ? [{ href: "/admin", rotulo: "Admin", icone: ICONES.admin }] : []),
-    { href: "/conta", rotulo: "Conta", icone: ICONES.conta },
   ];
 
   return (
@@ -43,7 +45,9 @@ export default async function LayoutApp({ children }: LayoutProps<"/">) {
             />
           </form>
           <div className="ml-auto flex items-center gap-3 md:ml-0">
-            <span className="max-w-[40vw] truncate text-sm text-slate-600">{usuario.nome}</span>
+            <Link href="/conta" title="Minha conta" className="max-w-[40vw] truncate py-2 text-sm text-slate-600 underline decoration-slate-300 underline-offset-4 hover:text-slate-900">
+              {usuario.nome}
+            </Link>
             <form action={sair}>
               <button type="submit" className={classesBotao("secundario", true)}>
                 Sair

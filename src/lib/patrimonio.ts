@@ -1,6 +1,6 @@
 // Regras dos números de patrimônio. Sem dependências de servidor: roda no navegador,
 // no servidor, nos scripts e nos testes.
-import type { FormatoNumero, OrigemBem } from "@/db/schema";
+import type { FormatoNumero, OrigemBem, TipoCategoria } from "@/db/schema";
 
 export const FORMATOS: Record<FormatoNumero, string> = {
   padrao: "Padrão (77 + 12 dígitos)",
@@ -54,4 +54,35 @@ export function sugerirNumeroPadrao(numero: string): string | null {
   if (/^770\d{12}$/.test(numero)) return `77${numero.slice(3)}`; // 15 dígitos
   if (/^77\d{11}$/.test(numero)) return `770${numero.slice(2)}`; // 13 dígitos
   return null;
+}
+
+/** Tipo provável de uma categoria nova, pelo nome. O administrador pode mudar em Cadastros. */
+export function tipoCategoriaPeloNome(nome: string | null): TipoCategoria {
+  const n = normalizarTexto(nome ?? "");
+  if (/^(computador(es)?|desktops?|notebooks?|laptops?|pcs?)$/.test(n)) return "computador";
+  if (/^(monitor(es)?|telas?|telas? secundarias?)$/.test(n)) return "monitor";
+  return "geral";
+}
+
+/** Para reconhecer o mesmo setor, local ou categoria: ignora maiúsculas, espaços e o º ("4 andar" = "4º andar"). */
+export function chaveDeNome(nome: string) {
+  return nome.replace(/(\d)\s*[°º]/g, "$1").replace(/\s+/g, " ").trim().toLowerCase();
+}
+
+// Na ordem: a primeira que combinar vale ("Suporte de TV" antes de "Suporte de Gabinete").
+const CATEGORIAS_POR_PALAVRA: [string, RegExp][] = [
+  ["Monitores", /^(monitor|tela)\b/],
+  ["Rede", /\b(access point|roteador|switch|patch panel|voice panel|rack|fibra|modem|nobreak de rack)\b/],
+  ["Áudio e vídeo", /\b(microfone|camera|webcam|projetor|tv|televisao|televisor|som|amplificador|europower)\b/],
+  ["Impressoras", /\b(impressora|multifuncional|scanner)\b/],
+  ["Armazenamento", /\b(hd|ssd|pendrive|pen drive)\b/],
+  ["Eletrodomésticos", /\b(frigobar|geladeira|micro ?-?ondas|bebedouro|cafeteira|ventilador|ar condicionado)\b/],
+  ["Mobiliário", /\b(armario|mesa|cadeira|gaveteiro|estante|sofa|poltrona|suporte de gabinete)\b/],
+  ["Computadores", /^(pc|computador|desktop|notebook|laptop)\b|\bprobook\b/],
+];
+
+/** Categoria provável de um bem pela descrição; null quando não dá para dizer. */
+export function categoriaPelaDescricao(descricao: string): string | null {
+  const d = normalizarTexto(descricao);
+  return CATEGORIAS_POR_PALAVRA.find(([, re]) => re.test(d))?.[0] ?? null;
 }

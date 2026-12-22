@@ -19,7 +19,7 @@ export default async function PaginaEditarBem({ params }: PageProps<"/bens/[id]/
   // A categoria atual aparece no menu mesmo se foi desativada.
   const categorias =
     bem.categoriaId && !opcoes.categorias.some((c) => c.id === bem.categoriaId)
-      ? [...opcoes.categorias, { id: bem.categoriaId, nome: bem.categoria ?? "?", ativo: false }]
+      ? [...opcoes.categorias, { id: bem.categoriaId, nome: bem.categoria ?? "?", ativo: false, tipo: bem.tipo ?? "geral" }]
       : opcoes.categorias;
   const pc = bem.computador;
 
@@ -51,9 +51,9 @@ export default async function PaginaEditarBem({ params }: PageProps<"/bens/[id]/
             nomeRede: pc.nomeRede,
             licenca: pc.licenca,
             guiche: pc.guiche,
-            monitores: pc.monitores.filter((m) => m.monitorId).map((m) => m.numero ?? ""),
+            temMonitor: pc.temMonitor,
+            monitores: pc.monitores.map((m) => (m.monitorId ? (m.numero ?? m.codigo) : m.valorOriginal) ?? "").filter(Boolean),
           },
-          monitoresSemVinculo: pc?.monitores.filter((m) => !m.monitorId).map((m) => m.valorOriginal ?? "") ?? [],
           fotos: bem.fotos,
         }}
       />

@@ -39,6 +39,12 @@ export const formatoNumeroEnum = pgEnum("formato_numero", [
   "fora_padrao",
 ]);
 
+/**
+ * O que muda nas regras e no formulário de cada categoria: bens de tipo "computador" têm
+ * nome na rede, licença e monitores; os de tipo "monitor" podem ser ligados a um computador.
+ */
+export const tipoCategoriaEnum = pgEnum("tipo_categoria", ["geral", "computador", "monitor"]);
+
 const criadoEm = () => timestamp("criado_em", { withTimezone: true }).notNull().defaultNow();
 const atualizadoEm = () =>
   timestamp("atualizado_em", { withTimezone: true })
@@ -109,6 +115,7 @@ export const categorias = pgTable(
   {
     id: uuid("id").primaryKey().defaultRandom(),
     nome: text("nome").notNull(),
+    tipo: tipoCategoriaEnum("tipo").notNull().default("geral"),
     ativo: boolean("ativo").notNull().default(true),
     criadoEm: criadoEm(),
   },
@@ -120,13 +127,14 @@ export const categorias = pgTable(
 export const importacoes = pgTable("importacoes", {
   id: uuid("id").primaryKey().defaultRandom(),
   nomeArquivo: text("nome_arquivo").notNull(),
-  // SHA-256 do arquivo: impede importar o mesmo arquivo duas vezes.
-  hashArquivo: text("hash_arquivo").notNull().unique(),
+  // SHA-256 do arquivo. O mesmo arquivo pode ser importado em partes (uma tabela agora, outra
+  // depois); o que não pode é a mesma tabela duas vezes: ver `tabelas` no resumo.
+  hashArquivo: text("hash_arquivo").notNull(),
   usuarioId: uuid("usuario_id").references(() => usuarios.id, { onDelete: "set null" }),
   // Contagens por aba e totais, para o relatório.
   resumo: jsonb("resumo").notNull(),
   criadoEm: criadoEm(),
-});
+}, (t) => [index("importacoes_hash_idx").on(t.hashArquivo)]);
 
 // ---------------------------------------------------------------- bens
 
@@ -200,6 +208,8 @@ export const computadores = pgTable(
     licenca: text("licenca"),
     // Texto livre: "1", "12", "Sem Guichê"…
     guiche: text("guiche"),
+    // null = ninguém informou ainda (vira pendência).
+    temMonitor: boolean("tem_monitor"),
   },
   (t) => [index("computadores_nome_rede_idx").on(t.nomeRede)],
 );
@@ -310,4 +320,5 @@ export type Perfil = (typeof perfilEnum.enumValues)[number];
 export type OrigemBem = (typeof origemBemEnum.enumValues)[number];
 export type Conservacao = (typeof conservacaoEnum.enumValues)[number];
 export type StatusBem = (typeof statusBemEnum.enumValues)[number];
+export type TipoCategoria = (typeof tipoCategoriaEnum.enumValues)[number];
 export type FormatoNumero = (typeof formatoNumeroEnum.enumValues)[number];
