@@ -36,7 +36,7 @@ export type FiltrosBens = {
 };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const STATUS_VALIDOS = ["ativo", "em_manutencao", "emprestado", "para_baixa", "baixado"];
+const STATUS_VALIDOS = ["ativo", "guardado", "em_manutencao", "emprestado", "para_baixa", "baixado"];
 const CONSERVACOES_VALIDAS = ["otimo", "bom", "regular", "ruim", "inservivel", "sem"];
 const ORIGENS_VALIDAS = ["procon", "sebrae", "outro"];
 

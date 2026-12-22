@@ -23,6 +23,7 @@ export const conservacaoEnum = pgEnum("conservacao", ["otimo", "bom", "regular",
 
 export const statusBemEnum = pgEnum("status_bem", [
   "ativo",
+  "guardado",
   "em_manutencao",
   "emprestado",
   "para_baixa",
