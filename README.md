@@ -16,9 +16,12 @@ Falta de dado ou conflito **nunca impede salvar**: o bem é gravado e fica sinal
 
 - **Todo bem** precisa de: número de patrimônio, setor, local e estado de conservação. Se o bem não tem número, marque **Este bem não tem patrimônio** no cadastro e ele deixa de ser cobrado.
 - **Monitor** precisa também de: número de série (ou outro código).
-- **Computador** precisa também de: número de série (outro código não basta), dizer se tem monitor secundário e, se tiver, o monitor cadastrado e vinculado, ou a resposta **Sim, com o mesmo patrimônio do computador**, que dispensa cadastrar o monitor. Se está na rede, também a licença.
+- **Computador** precisa também de: número de série (outro código não basta), dizer se tem monitor secundário e, se tiver, o monitor cadastrado e vinculado, ou a resposta **Sim, com o mesmo patrimônio do computador**, ou **Sim, sem patrimônio (sem plaqueta)**, que dispensam cadastrar o monitor. Se está na rede, também a licença.
+- Bens com origem **Sebrae (cedido)** não precisam de número de série.
 - **Conflitos:** patrimônio ou série repetidos, número fora do padrão, monitor não encontrado, ambíguo ou ligado a vários computadores.
 - O que faz um bem seguir as regras de computador ou de monitor é o **tipo da categoria** (`Admin > Categorias`), não o nome.
+- Ao digitar um patrimônio, o cadastro mostra os bens que já usam aquele número e, no caso de monitor, a que computador está ligado.
+- Corrigir um bem a partir de **Pendências** volta para a mesma aba depois de salvar.
 - Cadastrar um monitor liga-o sozinho aos computadores que já citavam o número dele.
 
 ### Preencher vários de uma vez
@@ -58,13 +61,15 @@ docker compose up -d db     # sobe só o Postgres, na porta 5433
 pnpm install
 pnpm db:migrar              # cria as tabelas
 pnpm admin:criar admin "Administrador" "admin12345"   # admin só para desenvolvimento
-pnpm dev                    # http://localhost:3000
+pnpm dev                    # http://localhost:3030
 # Depois, em Admin > Importar planilha, envie o .xlsx (guarde-o em dados/, que não vai para o git)
 ```
 
 Em desenvolvimento as fotos ficam na pasta `./arquivos` (`ARMAZENAMENTO=local`).
 
 ## Subir em produção (servidor com Docker)
+
+> A produção oficial roda no servidor da Prodest, que não tem internet. Para publicar nele, siga [infra/servidor/README.md](infra/servidor/README.md).
 
 ```bash
 cp .env.example .env        # senha forte do Postgres, SEGREDO_APP; COOKIE_SEGURO=true se for HTTPS
@@ -73,6 +78,20 @@ docker compose --profile producao run --rm migrar pnpm admin:criar <login> "<Nom
 ```
 
 O app fica na porta `APP_PORTA` (3000). Coloque na frente um proxy com HTTPS (Caddy, Nginx) ou um Cloudflare Tunnel. O Postgres só aceita conexões da própria máquina. As migrações rodam sozinhas a cada `up`, antes do app iniciar.
+
+### Produção e testes na mesma máquina
+
+| | Produção | Testes |
+|---|---|---|
+| Endereço | porta 3000 | porta 3030 |
+| Como sobe | `docker compose --profile producao up -d --build` | `pnpm dev` |
+| Banco | `POSTGRES_DB` (`patrimonio`) | o do `DATABASE_URL` (`patrimonio_dev`) |
+| Fotos | volume `arquivos` | pasta `./arquivos` |
+
+1. Faça a alteração e teste na 3030. Se mudou o banco, rode `pnpm db:migrar`, que só mexe no banco de testes.
+2. Aprovada, rode o comando de produção: ele recompila, aplica as migrações no banco de produção e troca a versão na 3000.
+
+O que é cadastrado num ambiente não aparece no outro. `pnpm admin:criar` e `pnpm importar` também usam o `DATABASE_URL`, ou seja, o banco de testes; na produção, use `docker compose --profile producao run --rm migrar pnpm ...`.
 
 ### Fotos no Cloudflare R2 (opcional)
 
@@ -117,6 +136,10 @@ tests/                  testes (vitest)
 drizzle/                migrações SQL
 scripts/                migrar, criar admin, importar, CORS do R2
 ```
+
+## Identidade visual
+
+A mesma do Hub do Procon-ES (repositório `hub-procon-es`, `docs/design/identidade-visual.md`): azul `#004890`, dourado `#c09820`, petróleo no rodapé, Nunito nos títulos e Open Sans no texto. As cores ficam em `src/app/globals.css`, que troca as escalas do Tailwind (`blue`, `slate`, `amber`, `red`, `emerald`); não use cor solta nas telas. Cabeçalho e rodapé: `src/components/cabecalho.tsx`. A marca é só texto até termos o arquivo oficial da logo.
 
 ## Próximas fases
 

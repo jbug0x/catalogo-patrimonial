@@ -1,0 +1,67 @@
+# Servidor da Prodest (sem internet): as imagens chegam prontas. Roteiro no README desta pasta.
+name: patrimonio
+
+x-logs: &logs
+  driver: json-file
+  options:
+    max-size: 20m
+    max-file: "5"
+
+x-banco: &banco
+  DATABASE_URL: postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
+
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?defina no .env}
+    # Sem "ports": o banco só é visto pelo app, na rede interna do compose.
+    volumes:
+      - dados-postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    security_opt: ["no-new-privileges:true"]
+    logging: *logs
+
+  # Aplica as migrações e encerra. O app só sobe depois que isto termina bem.
+  migrar:
+    image: patrimonio-ferramentas:${VERSAO:?defina no .env}
+    environment: *banco
+    command: ["pnpm", "db:migrar"]
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: "no"
+    security_opt: ["no-new-privileges:true"]
+    logging: *logs
+
+  app:
+    image: patrimonio-app:${VERSAO}
+    restart: unless-stopped
+    environment:
+      <<: *banco
+      # "true" só com HTTPS; em HTTP puro ninguém conseguiria entrar.
+      COOKIE_SEGURO: ${COOKIE_SEGURO:-false}
+      SEGREDO_APP: ${SEGREDO_APP:?defina no .env}
+      ARMAZENAMENTO: local
+      PASTA_ARQUIVOS: /app/arquivos
+    volumes:
+      - arquivos:/app/arquivos
+    ports:
+      # A porta 80 é do Hub do Procon.
+      - "${APP_PORTA:-3000}:3000"
+    depends_on:
+      migrar:
+        condition: service_completed_successfully
+    security_opt: ["no-new-privileges:true"]
+    logging: *logs
+
+volumes:
+  dados-postgres:
+  arquivos:
