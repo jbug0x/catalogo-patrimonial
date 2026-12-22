@@ -142,7 +142,7 @@ export function ImportarPlanilha({ cadastros }: { cadastros: Cadastros }) {
             onChange={(e) => escolherArquivo(e.target.files?.[0] ?? null)}
             className="block w-full text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-blue-50 file:px-3 file:py-2 file:font-medium file:text-blue-800"
           />
-          <p className="mt-2 text-xs text-slate-500">Nada é gravado antes de você conferir e confirmar no fim.</p>
+          <p className="mt-2 text-xs text-slate-600">Nada é gravado antes de você conferir e confirmar no fim.</p>
           {ocupado && tarefa === "abrindo" && <p className="mt-3 text-sm text-slate-600">Procurando as tabelas…</p>}
           {!aberto && <div className="mt-3 empty:hidden">{mensagemDeErro}</div>}
         </Cartao>
@@ -156,11 +156,11 @@ export function ImportarPlanilha({ cadastros }: { cadastros: Cadastros }) {
           {aberto.abas.map((a) => (
             <Cartao key={a.aba} className="space-y-3">
               <div className="flex flex-wrap items-center gap-2">
-                <h2 className="font-medium text-slate-900">{a.aba}</h2>
+                <h2 className="font-bold text-slate-900">{a.aba}</h2>
                 {a.oculta && <Selo>Aba oculta</Selo>}
                 {a.tabelas.length > 1 && <Selo cor="azul">{a.tabelas.length} tabelas</Selo>}
               </div>
-              {a.tabelas.length === 0 && <p className="text-sm text-slate-500">Nenhuma tabela reconhecida nesta aba.</p>}
+              {a.tabelas.length === 0 && <p className="text-sm text-slate-600">Nenhuma tabela reconhecida nesta aba.</p>}
               {a.tabelas.map((t) => (
                 <TabelaDaPlanilha
                   key={t.id}
@@ -219,7 +219,7 @@ export function ImportarPlanilha({ cadastros }: { cadastros: Cadastros }) {
               />
               <span>
                 Não importar bens que já estão no sistema
-                <span className="block text-xs text-slate-500">
+                <span className="block text-xs text-slate-600">
                   Compara o nº de patrimônio e, se não houver, o nº de série. Hoje há {aberto.bensNoBanco} bens cadastrados; a
                   importação não altera nenhum deles.
                 </span>
@@ -233,7 +233,7 @@ export function ImportarPlanilha({ cadastros }: { cadastros: Cadastros }) {
             >
               {ocupado && tarefa === "prevendo" ? "Montando a prévia…" : "Ver como vai ficar"}
             </button>
-            <p className="text-xs text-slate-500">
+            <p className="text-xs text-slate-600">
               {marcadas.length
                 ? `${marcadas.length} ${marcadas.length === 1 ? "tabela marcada" : "tabelas marcadas"}, ${linhasMarcadas} linhas.`
                 : "Marque pelo menos uma tabela."}

@@ -6,13 +6,15 @@ import { BotaoEnviar, FormAcao } from "@/components/form-acao";
 import { Campo, Cartao, Select, Textarea, Titulo } from "@/components/ui";
 import { exigirEditor } from "@/lib/auth";
 import { obterBem, opcoesDeCadastro } from "@/lib/consultas-bens";
+import { voltarParaPendencias } from "@/lib/voltar";
 import { moverBem } from "../../actions";
 
 export const metadata: Metadata = { title: "Mover bem" };
 
-export default async function PaginaMoverBem({ params }: PageProps<"/bens/[id]/mover">) {
+export default async function PaginaMoverBem({ params, searchParams }: PageProps<"/bens/[id]/mover">) {
   await exigirEditor();
   const { id } = await params;
+  const voltar = voltarParaPendencias((await searchParams).voltar);
   if (!z.uuid().safeParse(id).success) notFound();
   const [bem, opcoes] = await Promise.all([obterBem(id), opcoesDeCadastro()]);
   if (!bem) notFound();
@@ -24,15 +26,15 @@ export default async function PaginaMoverBem({ params }: PageProps<"/bens/[id]/m
 
   return (
     <div className="max-w-lg">
-      <Link href={`/bens/${bem.id}`} className="mb-3 inline-block text-sm text-blue-700">
-        ‹ Voltar
+      <Link href={voltar ?? `/bens/${bem.id}`} className="mb-3 inline-block text-sm text-blue-700">
+        ‹ {voltar ? "Pendências" : "Voltar"}
       </Link>
       <Titulo descricao={`${numero} · ${bem.descricao}`}>Mover bem</Titulo>
       <Cartao>
         <p className="mb-4 text-sm text-slate-600">
           Agora: <b>{bem.local ?? "sem local"}</b> · setor <b>{bem.setor ?? "sem setor"}</b>
         </p>
-        <FormAcao action={moverBem.bind(null, bem.id)} className="space-y-4">
+        <FormAcao action={moverBem.bind(null, bem.id, voltar)} className="space-y-4">
           <Campo rotulo="Novo local" htmlFor="localId">
             <Select id="localId" name="localId" defaultValue={bem.localId ?? ""}>
               <option value="">(sem local)</option>

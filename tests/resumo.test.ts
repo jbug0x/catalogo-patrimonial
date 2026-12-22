@@ -9,7 +9,7 @@ const bem = (v: Partial<LinhaResumo> = {}): LinhaResumo => ({
   id: `b${++n}`, codigo: `BEM-${n}`, numero: null, semPatrimonio: false, outrosNumeros: null, descricao: "Item",
   categoriaId: "c1", categoria: "Rede", tipo: "geral", marca: null, modelo: null, numSerie: null,
   setorId: null, setor: null, localId: null, local: null, conservacao: null, status: "ativo", origem: "procon",
-  observacao: null, nomeRede: null, licenca: null, guiche: null, temMonitor: null, monitorMesmoPatrimonio: false, ...v,
+  observacao: null, nomeRede: null, licenca: null, guiche: null, temMonitor: null, monitorMesmoPatrimonio: false, monitorSemPatrimonio: false, ...v,
 });
 const pc = (v: Partial<LinhaResumo> = {}) => bem({ categoriaId: "c2", categoria: "Computadores", tipo: "computador", ...v });
 const pend = (tipo: Pendencia["tipo"], ...bemIds: string[]): Pendencia => ({ tipo, chave: tipo + bemIds, descricao: "x", bemIds });

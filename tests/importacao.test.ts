@@ -91,13 +91,11 @@ describe("pendências da prévia", () => {
     expect(de("numero_fora_padrao")[0].sugestao).toMatch(/77000000090002/);
     expect(de("sem_patrimonio")).toHaveLength(3); // monitor, PCTESTE04, tela
     expect(de("computador_sem_licenca").map((p) => p.bemIds[0])).toEqual(["Computadores:5"]);
-    // Inventário e Sebrae não têm coluna de série; os computadores delas também são cobrados.
+    // O Inventário não tem coluna de série, e é cobrado; bem do Sebrae não precisa de série.
     expect(de("computador_sem_serie").map((p) => p.bemIds[0])).toEqual([
       "Inventário:2",
       "Inventário:3",
       "Computadores:3",
-      "Sebrae:2",
-      "Sebrae:4",
     ]);
     expect(de("computador_monitor_nao_informado").map((p) => p.bemIds[0])).toContain("Computadores:3");
     expect(de("computador_sem_monitor")).toEqual([]);

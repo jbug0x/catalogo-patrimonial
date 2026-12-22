@@ -21,8 +21,8 @@ export default async function PaginaAdmin() {
       <div className="grid gap-3 sm:grid-cols-2">
         {ATALHOS.map((a) => (
           <Link key={a.href} href={a.href}>
-            <Cartao className="h-full hover:border-blue-300">
-              <p className="font-medium text-slate-900">{a.titulo}</p>
+            <Cartao className="h-full hover:ring-2 hover:ring-blue-200">
+              <p className="font-semibold text-slate-900">{a.titulo}</p>
               <p className="mt-1 text-sm text-slate-600">{a.texto}</p>
             </Cartao>
           </Link>

@@ -31,6 +31,7 @@ export type LinhaResumo = {
   /** null = não informado. Um monitor citado já conta como "tem". */
   temMonitor: boolean | null;
   monitorMesmoPatrimonio: boolean;
+  monitorSemPatrimonio: boolean;
 };
 
 export const AGRUPAMENTOS = [

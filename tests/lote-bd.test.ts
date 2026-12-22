@@ -86,6 +86,10 @@ describe.skipIf(!url)("preenchimento em lote", () => {
     expect(await linha(pcComMonitor)).toMatchObject({ temMonitor: true, monitorMesmoPatrimonio: true });
     expect(await citados()).toEqual([]);
     expect(await aplicar([pc], { temMonitor: "mesmo" })).toEqual({ alterados: 0, iguais: 1 });
+    // Trocar uma resposta completa por outra só com Substituir.
+    expect(await aplicar([pc], { temMonitor: "sem" })).toEqual({ alterados: 0, iguais: 1 });
+    expect(await aplicar([pc], { temMonitor: "sem", soVazios: false })).toEqual({ alterados: 1, iguais: 0 });
+    expect(await linha(pc)).toMatchObject({ temMonitor: true, monitorMesmoPatrimonio: false, monitorSemPatrimonio: true });
     await aplicar([pc], { temMonitor: false, soVazios: false });
     expect(await linha(pc)).toMatchObject({ temMonitor: false, monitorMesmoPatrimonio: false });
 

@@ -3,6 +3,7 @@ import { eq, inArray } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, inject, it } from "vitest";
 import { criarBd } from "@/db/conexao";
 import { bemNumeros, bens, categorias, computadores, computadorMonitores } from "@/db/schema";
+import { buscarNumero } from "@/lib/busca-numero";
 import { ligarMonitor, resolverMonitores } from "@/lib/monitores";
 
 const url = inject("urlBancoTeste");
@@ -60,6 +61,25 @@ describe.skipIf(!url)("monitores", () => {
     const m = await novo(catMonitor, "77000000080003");
     expect(await ligarMonitor(bd, m.id, ["77000000080003"])).toEqual([pc.id]);
     expect((await vinculos(pc.id)).map((v) => v.monitorId)).toEqual([m.id]);
+  });
+
+  it("busca ao digitar: mostra quem usa o número e o computador ligado, menos o próprio", async () => {
+    const pc = await novo(catPc);
+    const outro = await novo(catPc);
+    const m = await novo(catMonitor, "77000000080005");
+    await bd.insert(computadores).values([{ bemId: pc.id, nomeRede: "PCTESTE05" }, { bemId: outro.id }]);
+    await bd.insert(computadorMonitores).values([
+      { computadorId: pc.id, monitorId: m.id },
+      { computadorId: outro.id, valorOriginal: "77000000080006" },
+    ]);
+    const exato = await buscarNumero(bd, " 77000000080005 ");
+    expect(exato.bens).toMatchObject([{ id: m.id, exato: true, tipo: "monitor", usadoPor: [{ id: pc.id, nome: "PCTESTE05" }] }]);
+    expect((await buscarNumero(bd, "77000000080005", [pc.id])).bens[0].usadoPor).toEqual([]);
+    expect((await buscarNumero(bd, "77000000080005", [m.id])).bens).toEqual([]);
+    expect((await buscarNumero(bd, "080005")).bens).toMatchObject([{ id: m.id, exato: false }]);
+    expect((await buscarNumero(bd, m.codigo.toLowerCase())).bens).toMatchObject([{ id: m.id, exato: true }]);
+    expect(await buscarNumero(bd, "77000000080006")).toEqual({ bens: [], citadoPor: [{ id: outro.id, nome: outro.codigo }] });
+    expect(await buscarNumero(bd, "%%%")).toEqual({ bens: [], citadoPor: [] });
   });
 
   it("cadastrar a partir da ficha resolve o vínculo pedido, sem duplicar", async () => {

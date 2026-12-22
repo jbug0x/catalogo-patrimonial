@@ -84,7 +84,7 @@ export default async function PaginaResumo({ searchParams }: PageProps<"/resumo"
       </Cartao>
 
       {geral.total === 0 ? (
-        <p className="py-10 text-center text-sm text-slate-500">
+        <p className="py-10 text-center text-sm text-slate-600">
           {filtrando ? "Nenhum bem com esses filtros." : "Nenhum bem cadastrado ainda."}
         </p>
       ) : (

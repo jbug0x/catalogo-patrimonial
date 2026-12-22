@@ -214,6 +214,8 @@ export const computadores = pgTable(
     temMonitor: boolean("tem_monitor"),
     // O monitor secundário usa o mesmo patrimônio do computador: não precisa de cadastro próprio.
     monitorMesmoPatrimonio: boolean("monitor_mesmo_patrimonio").notNull().default(false),
+    // O monitor secundário não tem plaqueta de patrimônio: não se cobra número nem cadastro.
+    monitorSemPatrimonio: boolean("monitor_sem_patrimonio").notNull().default(false),
   },
   (t) => [index("computadores_nome_rede_idx").on(t.nomeRede)],
 );

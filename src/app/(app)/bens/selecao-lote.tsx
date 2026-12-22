@@ -93,6 +93,7 @@ export function SelecaoLote({
           ["nao", "Não"],
           ["sim", "Sim, com patrimônio próprio"],
           ["mesmo", "Sim, com o mesmo patrimônio do computador"],
+          ["sem", "Sim, sem patrimônio (sem plaqueta)"],
         ]}
       />
     ),
@@ -148,7 +149,7 @@ export function SelecaoLote({
       {marcados.size > 0 && (
         <div className="fixed inset-x-4 bottom-20 z-[6] rounded-xl border border-slate-300 bg-white p-3 shadow-lg sm:sticky sm:inset-x-auto sm:bottom-4 sm:mt-4">
           <div className="flex flex-wrap items-center gap-2">
-            <p className="flex-1 text-sm font-medium text-slate-900" aria-live="polite">
+            <p className="flex-1 text-sm font-semibold text-slate-900" aria-live="polite">
               {contar(marcados.size)} {marcados.size === 1 ? "marcado" : "marcados"}
             </p>
             <button type="button" disabled={salvando} onClick={() => mudar(new Set())} className={classesBotao("fantasma", true)}>
@@ -173,7 +174,7 @@ export function SelecaoLote({
                 <input type="checkbox" name="substituir" className="mt-0.5 size-4 shrink-0" />
                 <span>
                   Substituir também o que já está preenchido.{" "}
-                  <span className="text-slate-500">Desmarcado, só completa o que está em branco.</span>
+                  <span className="text-slate-600">Desmarcado, só completa o que está em branco.</span>
                 </span>
               </label>
               {resultado.erro && (

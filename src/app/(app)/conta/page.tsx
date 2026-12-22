@@ -17,7 +17,7 @@ export default async function PaginaConta() {
       </Titulo>
 
       <Cartao className="max-w-md">
-        <h2 className="mb-3 font-medium text-slate-900">Trocar senha</h2>
+        <h2 className="mb-3 font-bold text-slate-900">Trocar senha</h2>
         <FormAcao action={trocarSenha} limparAoConcluir className="space-y-4">
           <Campo rotulo="Senha atual" htmlFor="senhaAtual">
             <Input id="senhaAtual" name="senhaAtual" type="password" autoComplete="current-password" required />

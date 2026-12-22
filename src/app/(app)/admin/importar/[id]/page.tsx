@@ -65,7 +65,7 @@ export default async function PaginaRelatorioImportacao({ params }: PageProps<"/
             </tr>
           </tbody>
         </table>
-        <p className="mt-2 text-xs text-slate-500">
+        <p className="mt-2 text-xs text-slate-600">
           {resumo.setores} setores, {resumo.locais} locais e {resumo.categorias} categorias na planilha.
           {!!resumo.jaExistentes && ` ${resumo.jaExistentes} linhas ficaram de fora porque o bem já estava no sistema.`}
           {resumo.abasIgnoradas.length > 0 && ` Abas ignoradas: ${resumo.abasIgnoradas.join(", ")}.`}
@@ -74,16 +74,16 @@ export default async function PaginaRelatorioImportacao({ params }: PageProps<"/
 
       {anotadas.length > 0 && (
         <Cartao>
-          <h2 className="mb-2 font-medium text-slate-900">Observações da importação ({anotadas.length})</h2>
+          <h2 className="mb-2 font-bold text-slate-900">Observações da importação ({anotadas.length})</h2>
           <ul className="space-y-1 text-sm">
             {anotadas.map((l) => (
               <li key={`${l.aba}:${l.linha}`}>
                 {l.bemId ? (
-                  <Link href={`/bens/${l.bemId}`} className="text-slate-500 hover:underline">
+                  <Link href={`/bens/${l.bemId}`} className="text-slate-600 hover:underline">
                     {l.aba}, linha {l.linha}:
                   </Link>
                 ) : (
-                  <span className="text-slate-500">
+                  <span className="text-slate-600">
                     {l.aba}, linha {l.linha}:
                   </span>
                 )}{" "}
@@ -95,8 +95,8 @@ export default async function PaginaRelatorioImportacao({ params }: PageProps<"/
       )}
 
       <Cartao>
-        <h2 className="mb-1 font-medium text-slate-900">Pendências atuais destes bens ({pendencias.length})</h2>
-        <p className="mb-3 text-xs text-slate-500">Recalculadas agora: o que já foi corrigido não aparece mais.</p>
+        <h2 className="mb-1 font-bold text-slate-900">Pendências atuais destes bens ({pendencias.length})</h2>
+        <p className="mb-3 text-xs text-slate-600">Recalculadas agora: o que já foi corrigido não aparece mais.</p>
         <ListaPendencias pendencias={pendencias} linkDoBem={(bemId) => `/bens/${bemId}`} />
       </Cartao>
     </div>

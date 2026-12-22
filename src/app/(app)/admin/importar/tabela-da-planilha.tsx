@@ -60,10 +60,10 @@ export function TabelaDaPlanilha({
           className="size-5 shrink-0 accent-blue-700"
         />
         <span className="min-w-0 flex-1">
-          <span className="block text-sm font-medium text-slate-900">
+          <span className="block text-sm font-semibold text-slate-900">
             {tabela.linhas} {tabela.linhas === 1 ? "linha" : "linhas"}, {tabela.colunas.length} colunas
           </span>
-          <span className="block truncate text-xs text-slate-500">
+          <span className="block truncate text-xs text-slate-600">
             {intervalo} · {tabela.colunas.map((c) => c.titulo || `Coluna ${c.letra}`).join(", ")}
           </span>
           {importadaEm && <Selo cor="verde">Já importada em {new Date(importadaEm).toLocaleDateString("pt-BR")}</Selo>}
@@ -81,10 +81,10 @@ export function TabelaDaPlanilha({
                     const titulo = c.titulo || `Coluna ${c.letra}`;
                     return (
                       <th key={c.indice} className="min-w-44 p-2 font-normal">
-                        <span className="block truncate font-medium text-slate-900" title={titulo}>
+                        <span className="block truncate font-semibold text-slate-900" title={titulo}>
                           {titulo}
                         </span>
-                        <span className="mb-1.5 block text-xs text-slate-500">
+                        <span className="mb-1.5 block text-xs text-slate-600">
                           {c.preenchidas} de {tabela.linhas} preenchidas
                         </span>
                         <select
@@ -93,7 +93,7 @@ export function TabelaDaPlanilha({
                           onChange={(e) => mapear(c.indice, e.target.value)}
                           className={cx(
                             classeSelect,
-                            campo ? "border-blue-300 bg-blue-50 text-blue-900" : "border-slate-300 bg-white text-slate-500",
+                            campo ? "border-blue-300 bg-blue-50 text-blue-900" : "border-slate-300 bg-white text-slate-600",
                           )}
                         >
                           <option value="">Não importar</option>
@@ -136,8 +136,8 @@ export function TabelaDaPlanilha({
           )}
 
           <div>
-            <h4 className="text-sm font-medium text-slate-900">O que a tabela não diz</h4>
-            <p className="mb-3 text-xs text-slate-500">
+            <h4 className="text-sm font-semibold text-slate-900">O que a tabela não diz</h4>
+            <p className="mb-3 text-xs text-slate-600">
               O que você escrever aqui vale para todas as linhas desta tabela. Em branco, o campo fica vazio no bem.
             </p>
             <div className="grid gap-3 sm:grid-cols-2">

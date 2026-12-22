@@ -51,24 +51,46 @@ const idOpcional = z
   .transform((v) => v || null)
   .pipe(z.uuid("Opção inválida.").nullable());
 
-/** Lista de números, um por linha (ou separados por vírgula/barra com espaço). */
+/** Um por linha (ou separados por vírgula/barra com espaço). */
+export const separarDigitados = (v: string) =>
+  v
+    .split(/[\n,;]|\s+\/\s+/)
+    .map((n) => n.trim())
+    .filter(Boolean);
+
 const listaDeNumeros = z
   .string()
-  .transform((v) =>
-    v
-      .split(/[\n,;]|\s+\/\s+/)
-      .map((n) => n.trim())
-      .filter(Boolean),
-  )
+  .transform(separarDigitados)
   .pipe(z.array(z.string().max(40, "Número muito longo.")).max(20, "Números demais."));
 
-/** "" = não informado (vira pendência). "mesmo" = tem, e ele usa o patrimônio do computador. */
+/**
+ * "" = não informado (vira pendência). "mesmo" = tem, e ele usa o patrimônio do computador.
+ * "sem" = tem, mas ele está sem a plaqueta de patrimônio.
+ */
 const respostaMonitor = z
-  .enum(["", "sim", "nao", "mesmo"])
-  .transform((v) => (v === "mesmo" ? ("mesmo" as const) : v ? v === "sim" : null));
+  .enum(["", "sim", "nao", "mesmo", "sem"])
+  .transform((v): RespostaMonitor => (v === "mesmo" || v === "sem" ? v : v ? v === "sim" : null));
 
-export const rotuloMonitor = (tem: boolean | null, mesmoPatrimonio = false) =>
-  tem === null ? null : !tem ? "Não" : mesmoPatrimonio ? "Sim, com o mesmo patrimônio do computador" : "Sim";
+/** null = não informado. */
+export type RespostaMonitor = boolean | null | "mesmo" | "sem";
+
+/** Como a resposta fica gravada em `computadores`. */
+export const gravarResposta = (r: RespostaMonitor) => ({
+  temMonitor: r === "mesmo" || r === "sem" ? true : r,
+  monitorMesmoPatrimonio: r === "mesmo",
+  monitorSemPatrimonio: r === "sem",
+});
+
+export const rotuloMonitor = (c?: { temMonitor: boolean | null; monitorMesmoPatrimonio: boolean; monitorSemPatrimonio: boolean }) =>
+  !c || c.temMonitor === null
+    ? null
+    : !c.temMonitor
+      ? "Não"
+      : c.monitorMesmoPatrimonio
+        ? "Sim, com o mesmo patrimônio do computador"
+        : c.monitorSemPatrimonio
+          ? "Sim, sem patrimônio"
+          : "Sim";
 
 export const esquemaBem = z.object({
   numeroPrincipal: textoOpcional(40, "Número de patrimônio"),

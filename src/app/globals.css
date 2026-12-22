@@ -1,13 +1,92 @@
 @import "tailwindcss";
 
+/*
+ * Identidade visual do Procon-ES, a mesma do Hub (hub-procon-es/docs/design/identidade-visual.md).
+ * As escalas do Tailwind são trocadas pelas do guia; as telas seguem usando blue, slate, amber etc.
+ * Principal: blue-700. Rosa é só decorativo (não tem contraste para texto).
+ */
+@theme {
+  /* azul */
+  --color-blue-50: #f1f7ff;
+  --color-blue-100: #e2ecf9;
+  --color-blue-200: #c9d9ed;
+  --color-blue-300: #a9c0de;
+  --color-blue-400: #7d9ec9;
+  --color-blue-500: #517cb3;
+  --color-blue-600: #3164a3;
+  --color-blue-700: #004890;
+  --color-blue-800: #013974;
+  --color-blue-900: #002550;
+  /* dourado */
+  --color-amber-50: #fff6e1;
+  --color-amber-100: #ffe9b6;
+  --color-amber-200: #f1d58e;
+  --color-amber-300: #dbba64;
+  --color-amber-400: #c09820;
+  --color-amber-500: #95761c;
+  --color-amber-600: #796018;
+  --color-amber-700: #5e4a14;
+  --color-amber-800: #473911;
+  --color-amber-900: #2f250c;
+  --color-amber-950: #2f250c;
+  /* petroleo */
+  --color-petroleo-500: #0080a5;
+  --color-petroleo-600: #036d8d;
+  /* rosa */
+  --color-rosa-500: #c86673;
+  --color-rosa-600: #934953;
+  /* sucesso */
+  --color-emerald-50: #e7feeb;
+  --color-emerald-100: #d8f4dc;
+  --color-emerald-200: #bfe2c5;
+  --color-emerald-300: #9dcba6;
+  --color-emerald-400: #6fac7c;
+  --color-emerald-500: #3f8d54;
+  --color-emerald-600: #1d7d3e;
+  --color-emerald-700: #0d5d2a;
+  --color-emerald-800: #02471e;
+  --color-emerald-900: #003011;
+  /* erro */
+  --color-red-50: #fff4f2;
+  --color-red-100: #ffe4e1;
+  --color-red-200: #ffc8c1;
+  --color-red-300: #f4a79d;
+  --color-red-400: #dd7b71;
+  --color-red-500: #c54e46;
+  --color-red-600: #b6322d;
+  --color-red-700: #8a201d;
+  --color-red-800: #6d1312;
+  --color-red-900: #4d0606;
+  /* neutro */
+  --color-slate-50: #f7fafe;
+  --color-slate-100: #eef4fc;
+  --color-slate-200: #e1e7ee;
+  --color-slate-300: #ccd1d9;
+  --color-slate-400: #a0a5ac;
+  --color-slate-500: #767b81;
+  --color-slate-600: #565b62;
+  --color-slate-700: #3e4349;
+  --color-slate-800: #272c31;
+  --color-slate-900: #15191e;
+
+  --shadow-cartao: 0 1px 6px 1px rgb(0 0 0 / 0.1);
+}
+
 @theme inline {
-  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-open-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-nunito), var(--font-open-sans), ui-sans-serif, sans-serif;
 }
 
 :root {
   color-scheme: light;
 }
 
-body {
-  font-family: var(--font-sans);
+@layer base {
+  body {
+    font-family: var(--font-sans);
+  }
+  h1,
+  h2 {
+    font-family: var(--font-display);
+  }
 }

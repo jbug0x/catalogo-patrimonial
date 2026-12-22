@@ -14,7 +14,7 @@ import {
   type Conservacao,
 } from "@/db/schema";
 import { registrarAuditoria, type RegistroAuditoria } from "./auditoria";
-import { rotuloConservacao, rotuloMonitor } from "./bens";
+import { gravarResposta, rotuloConservacao, rotuloMonitor, type RespostaMonitor } from "./bens";
 import { ehMonitorSemNumero } from "./pendencias";
 
 export type MudancasLote = {
@@ -24,9 +24,9 @@ export type MudancasLote = {
   conservacao: Conservacao | null;
   /**
    * Só vale para computadores; os que já têm monitor informado nunca são alterados.
-   * "mesmo" (usa o patrimônio do computador) também resolve os citados sem número ("X").
+   * "mesmo" e "sem" (patrimônio do computador, ou nenhum) também resolvem os citados sem número ("X").
    */
-  temMonitor: boolean | null | "mesmo";
+  temMonitor: RespostaMonitor;
   /** true = marcar que não tem patrimônio; bens com número nunca são alterados. */
   semPatrimonio: boolean;
   motivo: string;
@@ -81,6 +81,8 @@ export async function aplicarLote(
     }
 
     // Computadores sem nenhum monitor citado.
+    const dispensaCadastro = m.temMonitor === "mesmo" || m.temMonitor === "sem";
+    const doMonitor = gravarResposta(m.temMonitor);
     let comMonitor: { id: string; antes: string | null }[] = [];
     if (m.temMonitor !== null && atuais.length) {
       const tiposPc = new Set(
@@ -91,7 +93,12 @@ export async function aplicarLote(
         const informado = new Map(
           (
             await tx
-              .select({ id: computadores.bemId, tem: computadores.temMonitor, mesmo: computadores.monitorMesmoPatrimonio })
+              .select({
+                id: computadores.bemId,
+                temMonitor: computadores.temMonitor,
+                monitorMesmoPatrimonio: computadores.monitorMesmoPatrimonio,
+                monitorSemPatrimonio: computadores.monitorSemPatrimonio,
+              })
               .from(computadores)
               .where(inArray(computadores.bemId, pcs))
           ).map((c) => [c.id, c]),
@@ -107,18 +114,20 @@ export async function aplicarLote(
               .from(computadorMonitores)
               .where(inArray(computadorMonitores.computadorId, pcs))
           )
-            .filter((c) => m.temMonitor !== "mesmo" || c.monitorId || !ehMonitorSemNumero((c.valor ?? "").trim()))
+            .filter((c) => !dispensaCadastro || c.monitorId || !ehMonitorSemNumero((c.valor ?? "").trim()))
             .map((c) => c.id),
         );
         comMonitor = pcs
           .filter((id) => {
             if (citados.has(id)) return false;
             const atual = informado.get(id);
-            if (m.temMonitor !== "mesmo") return muda(atual?.tem ?? null, m.temMonitor);
-            // "Tem" sem dizer qual ainda está incompleto; só um "não tem" precisa de Substituir.
-            return !atual?.mesmo && (atual?.tem !== false || !m.soVazios);
+            if (!dispensaCadastro) return muda(atual?.temMonitor ?? null, doMonitor.temMonitor);
+            if (rotuloMonitor(atual) === rotuloMonitor(doMonitor)) return false;
+            // "Tem" sem dizer qual ainda está incompleto; trocar uma resposta completa precisa de Substituir.
+            const incompleto = !atual || atual.temMonitor === null || rotuloMonitor(atual) === "Sim";
+            return incompleto || !m.soVazios;
           })
-          .map((id) => ({ id, antes: rotuloMonitor(informado.get(id)?.tem ?? null, informado.get(id)?.mesmo) }));
+          .map((id) => ({ id, antes: rotuloMonitor(informado.get(id)) }));
       }
     }
 
@@ -131,14 +140,13 @@ export async function aplicarLote(
     await atualizar(comConservacao, { conservacao: m.conservacao });
     await atualizar(semNumero, { semPatrimonio: true });
     await atualizar(comMonitor, {});
-    const doMonitor = { temMonitor: m.temMonitor === "mesmo" ? true : m.temMonitor, monitorMesmoPatrimonio: m.temMonitor === "mesmo" };
     for (const lote of emLotes(comMonitor)) {
       await tx
         .insert(computadores)
         .values(lote.map((b) => ({ bemId: b.id, ...doMonitor })))
         .onConflictDoUpdate({ target: computadores.bemId, set: doMonitor });
       // Sobram só os citados sem número, que esta resposta substitui.
-      if (doMonitor.monitorMesmoPatrimonio) {
+      if (dispensaCadastro) {
         await tx.delete(computadorMonitores).where(inArray(computadorMonitores.computadorId, idsDe(lote)));
       }
     }
@@ -178,7 +186,7 @@ export async function aplicarLote(
     };
     for (const b of comConservacao) anotar(b.id, "Conservação", rotuloConservacao(b.conservacao), rotuloConservacao(m.conservacao));
     for (const b of semNumero) anotar(b.id, "Sem patrimônio", null, "Sim");
-    for (const b of comMonitor) anotar(b.id, "Tem monitor secundário", b.antes, rotuloMonitor(doMonitor.temMonitor, doMonitor.monitorMesmoPatrimonio));
+    for (const b of comMonitor) anotar(b.id, "Tem monitor secundário", b.antes, rotuloMonitor(doMonitor));
     for (const [id, e] of editados) registros.push({ ...comum, entidadeId: id, acao: "editar", ...e });
     for (const lote of emLotes(registros)) await registrarAuditoria(tx, ...lote);
 

@@ -69,17 +69,17 @@ export default async function PaginaCadastros({ searchParams }: PageProps<"/admi
 
       <Cartao className="p-0 sm:p-0">
         <ul className="divide-y divide-slate-100">
-          {linhas.length === 0 && <li className="px-4 py-6 text-center text-sm text-slate-500">Nada cadastrado ainda.</li>}
+          {linhas.length === 0 && <li className="px-4 py-6 text-center text-sm text-slate-600">Nada cadastrado ainda.</li>}
           {linhas.map((l) => (
             <li key={l.id} className="px-4 py-2.5">
               <details>
                 <summary className="flex cursor-pointer list-none items-center gap-2 select-none">
-                  <span className={l.ativo ? "text-slate-900" : "text-slate-500 line-through"}>{l.nome}</span>
+                  <span className={l.ativo ? "text-slate-900" : "text-slate-600 line-through"}>{l.nome}</span>
                   {(tipoDaCategoria.get(l.id) ?? "geral") !== "geral" && (
                     <Selo cor="azul">{tipoDaCategoria.get(l.id) === "computador" ? "Computador" : "Monitor"}</Selo>
                   )}
                   {!l.ativo && <Selo cor="vermelho">Inativo</Selo>}
-                  <Link href={`/bens?${FILTRO_DA_LISTA[tipo]}=${l.id}`} className="ml-auto text-xs text-slate-500 hover:underline">
+                  <Link href={`/bens?${FILTRO_DA_LISTA[tipo]}=${l.id}`} className="ml-auto text-xs text-slate-600 hover:underline">
                     {l.totalBens} {l.totalBens === 1 ? "bem" : "bens"}
                   </Link>
                   <span className="text-sm text-blue-700">Editar</span>

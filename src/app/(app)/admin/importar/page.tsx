@@ -39,13 +39,13 @@ export default async function PaginaImportar() {
 
       {anteriores.length > 0 && (
         <Cartao className="mt-6 p-0 sm:p-0">
-          <h2 className="px-4 pt-4 font-medium text-slate-900">Importações feitas</h2>
+          <h2 className="px-4 pt-4 font-bold text-slate-900">Importações feitas</h2>
           <ul className="mt-2 divide-y divide-slate-100">
             {anteriores.map((i) => (
               <li key={i.id}>
                 <Link href={`/admin/importar/${i.id}`} className="block px-4 py-2.5 hover:bg-slate-50">
-                  <p className="truncate text-sm font-medium text-slate-900">{i.nomeArquivo}</p>
-                  <p className="text-xs text-slate-500">
+                  <p className="truncate text-sm font-semibold text-slate-900">{i.nomeArquivo}</p>
+                  <p className="text-xs text-slate-600">
                     {(i.resumo as { bens: number }).bens} bens · {i.usuario ?? "linha de comando"} · {formatarData(i.criadoEm)}
                   </p>
                 </Link>

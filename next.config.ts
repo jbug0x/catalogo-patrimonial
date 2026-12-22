@@ -2,7 +2,7 @@ import { networkInterfaces } from "node:os";
 import type { NextConfig } from "next";
 
 // Endereços desta máquina na rede: sem eles o `next dev` bloqueia o JavaScript
-// de quem abre o app por http://<ip>:3000 (ex.: testando no celular).
+// de quem abre o app por http://<ip>:3030 (ex.: testando no celular).
 const ipsLocais = Object.values(networkInterfaces())
   .flatMap((lista) => lista ?? [])
   .filter((i) => i.family === "IPv4" && !i.internal)

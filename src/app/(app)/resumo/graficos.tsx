@@ -3,10 +3,10 @@ import type { ReactNode } from "react";
 import { Cartao, cx } from "@/components/ui";
 
 // Gráficos de barra em HTML puro: sem JavaScript, leves no celular e cada barra é um link.
-const AZUL = "bg-[#257de0]";
-const LARANJA = "bg-[#f47230]";
-const NEUTRO = "bg-[#c2c2c2]";
-export const CORES_MONITOR = { com: AZUL, sem: LARANJA, naoInformado: NEUTRO };
+const AZUL = "bg-blue-600";
+const DOURADO = "bg-amber-400";
+const NEUTRO = "bg-slate-300";
+export const CORES_MONITOR = { com: AZUL, sem: DOURADO, naoInformado: NEUTRO };
 
 const num = (n: number) => n.toLocaleString("pt-BR");
 export const porcento = (n: number, total: number) =>
@@ -27,7 +27,7 @@ export type Barra = {
 export function CartaoGrafico({ titulo, nota, children }: { titulo: string; nota?: ReactNode; children: ReactNode }) {
   return (
     <Cartao>
-      <h2 className="font-medium text-slate-900">{titulo}</h2>
+      <h2 className="font-bold text-slate-900">{titulo}</h2>
       {nota && <div className="mt-0.5 text-xs text-slate-600">{nota}</div>}
       <div className="mt-3">{children}</div>
     </Cartao>
@@ -53,7 +53,7 @@ export function ForaDoGrafico({ n, texto, href }: { n: number; texto: string; hr
 
 export function Barras({ barras, rotulosLongos = false }: { barras: Barra[]; rotulosLongos?: boolean }) {
   const maior = Math.max(1, ...barras.map((b) => b.valor));
-  if (!barras.length) return <p className="text-sm text-slate-500">Nenhum preenchido ainda.</p>;
+  if (!barras.length) return <p className="text-sm text-slate-600">Nenhum preenchido ainda.</p>;
   return (
     <ul>
       {barras.map((b) => {
@@ -61,7 +61,7 @@ export function Barras({ barras, rotulosLongos = false }: { barras: Barra[]; rot
         const conteudo = (
           <>
             <span className={cx("shrink-0 py-0.5 text-right leading-tight break-words text-slate-700", rotulosLongos ? "w-40 sm:w-52" : "w-32 sm:w-36")}>{b.rotulo}</span>
-            <span className="flex min-w-0 flex-1 items-center gap-2 self-stretch border-l border-[#c2c2c2] py-1.5">
+            <span className="flex min-w-0 flex-1 items-center gap-2 self-stretch border-l border-slate-300 py-1.5">
               {/* 3rem ficam reservados para o número na ponta. */}
               <span className="flex h-4 gap-0.5" style={{ width: `calc((100% - 3rem) * ${b.valor / maior})` }}>
                 {partes.map((p, i) => (
@@ -119,13 +119,13 @@ export function Numero({ rotulo, valor, detalhe, href }: { rotulo: string; valor
   const conteudo = (
     <>
       <p className="text-sm text-slate-600">{rotulo}</p>
-      <p className="text-2xl font-semibold text-slate-900 sm:text-3xl">{num(valor)}</p>
-      {detalhe && <p className="text-xs text-slate-500">{detalhe}</p>}
+      <p className="font-display text-3xl font-black text-slate-700 sm:text-4xl">{num(valor)}</p>
+      {detalhe && <p className="text-xs text-slate-600">{detalhe}</p>}
     </>
   );
-  const classes = "block rounded-xl border border-slate-200 bg-white p-3 sm:p-4";
+  const classes = "block rounded-xl bg-white p-3 shadow-cartao sm:p-4";
   return href ? (
-    <Link href={href} className={cx(classes, "hover:border-slate-400")}>
+    <Link href={href} className={cx(classes, "hover:ring-2 hover:ring-blue-200")}>
       {conteudo}
     </Link>
   ) : (
@@ -148,7 +148,7 @@ export function Tabela({
   const fixa = "sticky left-0 px-3 py-2 text-left";
   return (
     <Cartao>
-      <h2 className="px-3 pb-2 font-medium text-slate-900">{titulo}</h2>
+      <h2 className="px-3 pb-2 font-bold text-slate-900">{titulo}</h2>
       <div className="overflow-x-auto" tabIndex={0} role="region" aria-label={titulo}>
         <table className="w-full text-sm">
           <thead>

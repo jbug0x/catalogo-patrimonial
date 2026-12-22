@@ -5,13 +5,15 @@ import { z } from "zod";
 import { Titulo } from "@/components/ui";
 import { exigirEditor } from "@/lib/auth";
 import { licencasUsadas, obterBem, opcoesDeCadastro } from "@/lib/consultas-bens";
+import { voltarParaPendencias } from "@/lib/voltar";
 import { FormBem } from "../../form-bem";
 
 export const metadata: Metadata = { title: "Editar bem" };
 
-export default async function PaginaEditarBem({ params }: PageProps<"/bens/[id]/editar">) {
+export default async function PaginaEditarBem({ params, searchParams }: PageProps<"/bens/[id]/editar">) {
   await exigirEditor();
   const { id } = await params;
+  const voltar = voltarParaPendencias((await searchParams).voltar);
   if (!z.uuid().safeParse(id).success) notFound();
   const [bem, opcoes, licencas] = await Promise.all([obterBem(id), opcoesDeCadastro(), licencasUsadas()]);
   if (!bem) notFound();
@@ -25,8 +27,8 @@ export default async function PaginaEditarBem({ params }: PageProps<"/bens/[id]/
 
   return (
     <div className="max-w-3xl">
-      <Link href={`/bens/${bem.id}`} className="mb-3 inline-block text-sm text-blue-700">
-        ‹ Voltar
+      <Link href={voltar ?? `/bens/${bem.id}`} className="mb-3 inline-block text-sm text-blue-700">
+        ‹ {voltar ? "Pendências" : "Voltar"}
       </Link>
       <Titulo descricao={`${bem.codigo} · Local e setor mudam pelo botão Mover, que registra o motivo.`}>Editar bem</Titulo>
       <FormBem
@@ -34,6 +36,7 @@ export default async function PaginaEditarBem({ params }: PageProps<"/bens/[id]/
         locais={opcoes.locais}
         setores={opcoes.setores}
         licencas={licencas}
+        voltar={voltar}
         bem={{
           id: bem.id,
           numeroPrincipal: bem.numeros.find((n) => n.tipo === "principal")?.numero ?? "",
@@ -54,6 +57,7 @@ export default async function PaginaEditarBem({ params }: PageProps<"/bens/[id]/
             guiche: pc.guiche,
             temMonitor: pc.temMonitor,
             monitorMesmoPatrimonio: pc.monitorMesmoPatrimonio,
+            monitorSemPatrimonio: pc.monitorSemPatrimonio,
             monitores: pc.monitores.map((m) => (m.monitorId ? (m.numero ?? m.codigo) : m.valorOriginal) ?? "").filter(Boolean),
           },
           fotos: bem.fotos,

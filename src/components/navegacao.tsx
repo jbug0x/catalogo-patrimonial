@@ -10,25 +10,49 @@ function ativo(pathname: string, href: string) {
   return href === "/" ? pathname === "/" : pathname.startsWith(href);
 }
 
-/** Links no topo (telas largas). */
-export function NavTopo({ itens }: { itens: ItemNav[] }) {
+function Icone({ d, className }: { d: string; className: string }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      className={className}
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.8}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden
+    >
+      <path d={d} />
+    </svg>
+  );
+}
+
+/** Menu das telas maiores: em linha no tablet, na lateral no computador. */
+export function NavPrincipal({ itens }: { itens: ItemNav[] }) {
   const pathname = usePathname();
   return (
-    <nav className="hidden items-center gap-1 sm:flex">
+    <nav
+      aria-label="Navegação principal"
+      className="hidden shrink-0 border-slate-200 bg-white px-6 py-2 sm:block sm:border-b lg:w-60 lg:border-r lg:border-b-0 lg:px-4 lg:py-6"
+    >
+      <div className="flex gap-1 lg:sticky lg:top-20 lg:flex-col">
       {itens.map((item) => (
         <Link
           key={item.href}
           href={item.href}
+          aria-current={ativo(pathname, item.href) ? "page" : undefined}
           className={cx(
-            "rounded-lg px-3 py-1.5 text-sm font-medium",
+            "flex items-center gap-3 rounded-[10px] px-3 py-2 text-sm font-semibold lg:px-4 lg:py-2.5 lg:text-base",
             ativo(pathname, item.href)
-              ? "bg-blue-50 text-blue-800"
-              : "text-slate-600 hover:bg-slate-100 hover:text-slate-900",
+              ? "bg-blue-700 text-white"
+              : "text-slate-800 hover:bg-blue-50",
           )}
         >
+          <Icone d={item.icone} className="size-5 shrink-0" />
           {item.rotulo}
         </Link>
       ))}
+      </div>
     </nav>
   );
 }
@@ -47,22 +71,11 @@ export function NavRodape({ itens }: { itens: ItemNav[] }) {
             <Link
               href={item.href}
               className={cx(
-                "flex flex-col items-center gap-0.5 py-2 text-xs font-medium",
-                ativo(pathname, item.href) ? "text-blue-700" : "text-slate-500",
+                "flex flex-col items-center gap-0.5 py-2 text-xs font-semibold",
+                ativo(pathname, item.href) ? "text-blue-700" : "text-slate-600",
               )}
             >
-              <svg
-                viewBox="0 0 24 24"
-                className="size-6"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth={1.8}
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                aria-hidden
-              >
-                <path d={item.icone} />
-              </svg>
+              <Icone d={item.icone} className="size-6" />
               {item.rotulo}
             </Link>
           </li>

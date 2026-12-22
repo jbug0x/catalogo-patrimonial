@@ -26,6 +26,8 @@ export type BemParaPendencias = {
     temMonitor: boolean | null;
     /** O monitor usa o patrimônio do computador: não se cobra cadastro nem número dele. */
     monitorMesmoPatrimonio: boolean;
+    /** O monitor está sem plaqueta: também não se cobra. */
+    monitorSemPatrimonio: boolean;
     monitores: { monitorId: string | null; valorOriginal: string | null }[];
   };
 };
@@ -61,6 +63,9 @@ export type Pendencia = {
   numero?: string;
   sugestao?: string;
 };
+
+/** Bem cedido pelo Sebrae não precisa de número de série. */
+export const cobraSerie = (origem: OrigemBem) => origem !== "sebrae";
 
 const ehMonitor = (b: BemParaPendencias) => b.tipo === "monitor";
 const ativo = (b: BemParaPendencias) => b.status !== "baixado";
@@ -164,8 +169,8 @@ export function detectarPendencias(bens: BemParaPendencias[]): Pendencia[] {
 
     if (!b.temSetor) falta("sem_setor", `${descreverBem(b)} não tem setor.`);
     if (!b.temConservacao) falta("sem_conservacao", `${descreverBem(b)} não tem estado de conservação.`);
-    // Só monitor e computador precisam de série. No monitor, outro número também serve; no computador, não (abaixo).
-    if (ehMonitor(b) && !b.numSerie && !b.numeros.some((n) => n.tipo === "secundario")) {
+    // Só monitor e computador precisam de série, e os cedidos pelo Sebrae não. No monitor, outro número também serve; no computador, não (abaixo).
+    if (cobraSerie(b.origem) && ehMonitor(b) && !b.numSerie && !b.numeros.some((n) => n.tipo === "secundario")) {
       falta("sem_serie", `${descreverBem(b)} não tem número de série nem outro código.`);
     }
 
@@ -181,7 +186,7 @@ export function detectarPendencias(bens: BemParaPendencias[]): Pendencia[] {
         descricao: `${b.rotulo} não tem licença informada.`,
       });
     }
-    if (!b.numSerie) {
+    if (cobraSerie(b.origem) && !b.numSerie) {
       pendencias.push({
         tipo: "computador_sem_serie",
         chave: chave("computador_sem_serie", b.id),
@@ -191,7 +196,7 @@ export function detectarPendencias(bens: BemParaPendencias[]): Pendencia[] {
     }
     if (pc.monitores.length === 0 && pc.temMonitor === null) {
       falta("computador_monitor_nao_informado", `${b.rotulo}: não foi informado se tem monitor secundário.`);
-    } else if (pc.monitores.length === 0 && pc.temMonitor && !pc.monitorMesmoPatrimonio) {
+    } else if (pc.monitores.length === 0 && pc.temMonitor && !pc.monitorMesmoPatrimonio && !pc.monitorSemPatrimonio) {
       falta("computador_sem_monitor", `${b.rotulo} tem monitor secundário, mas ele não foi cadastrado.`);
     }
     for (const m of pc.monitores) {

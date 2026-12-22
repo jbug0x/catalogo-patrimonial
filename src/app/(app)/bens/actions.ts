@@ -24,6 +24,7 @@ import {
   esquemaBem,
   esquemaLote,
   esquemaMovimentacao,
+  gravarResposta,
   MAX_FOTOS,
   rotuloConservacao,
   rotuloMonitor,
@@ -36,6 +37,7 @@ import { primeiroErro, type EstadoForm } from "@/lib/formularios";
 import { aplicarLote, ErroLote } from "@/lib/lote";
 import { ligarMonitor, resolverMonitores } from "@/lib/monitores";
 import { classificarNumero } from "@/lib/patrimonio";
+import { destinoDepoisDeSalvar, voltarParaPendencias } from "@/lib/voltar";
 
 export type ResultadoSalvar = {
   erro?: string;
@@ -64,11 +66,13 @@ async function nomeDe(tabela: typeof locais | typeof setores | typeof categorias
 }
 
 /**
- * Cria (id = null) ou atualiza um bem e redireciona para a ficha dele. Dado faltando ou em
+ * Cria (id = null) ou atualiza um bem e redireciona para a ficha dele, ou para a
+ * aba de Pendências de onde se veio (`voltar`). Dado faltando ou em
  * conflito (número repetido, fora do padrão, monitor não cadastrado…) não impede salvar:
  * aparece nas pendências, calculadas a partir do que foi gravado.
  */
-export async function salvarBem(id: string | null, dados: DadosBem): Promise<ResultadoSalvar> {
+export async function salvarBem(id: string | null, dados: DadosBem, voltarPara?: string): Promise<ResultadoSalvar> {
+  const voltar = voltarParaPendencias(voltarPara);
   const usuario = await exigirEditor();
   const ip = await ipDaRequisicao();
 
@@ -86,17 +90,17 @@ export async function salvarBem(id: string | null, dados: DadosBem): Promise<Res
   if (b.categoriaId && !categoria) return { erro: "A categoria escolhida não existe." };
   const ehMonitor = categoria?.tipo === "monitor";
   // Quem informa o monitor já disse que tem; quem diz que não tem não fica com monitor ligado.
-  const mesmoPatrimonio = b.computador?.temMonitor === "mesmo";
+  const resposta = b.computador?.temMonitor ?? null;
+  const semCadastro = resposta === "mesmo" || resposta === "sem";
   const pc =
     categoria?.tipo === "computador" && b.computador
       ? {
           ...b.computador,
-          temMonitor: mesmoPatrimonio || (b.computador.monitores.length > 0 && b.computador.temMonitor !== false) ? true : (b.computador.temMonitor as boolean | null),
-          monitorMesmoPatrimonio: mesmoPatrimonio,
-          monitores: b.computador.temMonitor === false || mesmoPatrimonio ? [] : [...new Set(b.computador.monitores)],
+          ...gravarResposta(resposta === null && b.computador.monitores.length ? true : resposta),
+          monitores: resposta === false || semCadastro ? [] : [...new Set(b.computador.monitores)],
         }
       : null;
-  const dadosPc = pc && { nomeRede: pc.nomeRede, licenca: pc.licenca, guiche: pc.guiche, temMonitor: pc.temMonitor, monitorMesmoPatrimonio: pc.monitorMesmoPatrimonio };
+  const dadosPc = pc && { nomeRede: pc.nomeRede, licenca: pc.licenca, guiche: pc.guiche, temMonitor: pc.temMonitor, monitorMesmoPatrimonio: pc.monitorMesmoPatrimonio, monitorSemPatrimonio: pc.monitorSemPatrimonio };
 
   const semPatrimonio = b.semPatrimonio && !b.numeroPrincipal;
 
@@ -141,7 +145,7 @@ export async function salvarBem(id: string | null, dados: DadosBem): Promise<Res
           "Nome na rede": pc.nomeRede,
           Licença: pc.licenca,
           Guichê: pc.guiche,
-          "Tem monitor secundário": rotuloMonitor(pc.temMonitor, pc.monitorMesmoPatrimonio),
+          "Tem monitor secundário": rotuloMonitor(pc),
           Monitores: pc.monitores,
         }
       : {}),
@@ -200,7 +204,7 @@ export async function salvarBem(id: string | null, dados: DadosBem): Promise<Res
       return novo.id;
     });
     revalidatePath("/", "layout");
-    redirect(`/bens/${novoId}?salvo=criado`);
+    redirect(destinoDepoisDeSalvar(novoId, "criado", voltar));
   }
 
   // ---------------------------------------------------------------- edição
@@ -267,13 +271,13 @@ export async function salvarBem(id: string | null, dados: DadosBem): Promise<Res
           "Nome na rede": pcAtual[0].nomeRede,
           Licença: pcAtual[0].licenca,
           Guichê: pcAtual[0].guiche,
-          "Tem monitor secundário": rotuloMonitor(pcAtual[0].temMonitor, pcAtual[0].monitorMesmoPatrimonio),
+          "Tem monitor secundário": rotuloMonitor(pcAtual[0]),
           Monitores: monitoresAntes,
         }
       : {}),
   };
-  // Com o mesmo patrimônio, os monitores já cadastrados à parte continuam ligados.
-  if (pc?.monitorMesmoPatrimonio) pc.monitores = monitoresAntes.filter((_, i) => linksAtuais[i].monitorId);
+  // Nessas respostas os monitores já cadastrados à parte continuam ligados.
+  if (pc && semCadastro) pc.monitores = monitoresAntes.filter((_, i) => linksAtuais[i].monitorId);
   const depois: Record<string, unknown> = retrato();
 
   const igual = (x: unknown, y: unknown) => JSON.stringify(x ?? null) === JSON.stringify(y ?? null);
@@ -294,7 +298,7 @@ export async function salvarBem(id: string | null, dados: DadosBem): Promise<Res
     mudancasAntes.Fotos = fotosAtuais.length;
     mudancasDepois.Fotos = b.fotos.length;
   }
-  if (!Object.keys(mudancasDepois).length) redirect(`/bens/${id}`);
+  if (!Object.keys(mudancasDepois).length) redirect(destinoDepoisDeSalvar(id, null, voltar));
 
   await db.transaction(async (tx) => {
     await tx.update(bens).set(valoresBem).where(eq(bens.id, id));
@@ -341,11 +345,11 @@ export async function salvarBem(id: string | null, dados: DadosBem): Promise<Res
 
   await removerArquivos(fotosRemovidas.flatMap((f) => [f.chave, f.chaveMiniatura]));
   revalidatePath("/", "layout");
-  redirect(`/bens/${id}?salvo=editado`);
+  redirect(destinoDepoisDeSalvar(id, "editado", voltar));
 }
 
 /** Muda local e/ou setor de um bem, registrando quem, quando, de onde, para onde e o motivo. */
-export async function moverBem(id: string, _: EstadoForm, dados: FormData): Promise<EstadoForm> {
+export async function moverBem(id: string, voltar: string | undefined, _: EstadoForm, dados: FormData): Promise<EstadoForm> {
   const usuario = await exigirEditor();
   if (!z.uuid().safeParse(id).success) return { erro: "Bem não encontrado." };
   const r = esquemaMovimentacao.safeParse(Object.fromEntries(dados));
@@ -390,7 +394,7 @@ export async function moverBem(id: string, _: EstadoForm, dados: FormData): Prom
     });
   });
   revalidatePath("/", "layout");
-  redirect(`/bens/${id}?salvo=movido`);
+  redirect(destinoDepoisDeSalvar(id, "movido", voltarParaPendencias(voltar)));
 }
 
 /** Preenche local, setor, conservação, monitor e/ou "sem patrimônio" de vários bens de uma vez. */
