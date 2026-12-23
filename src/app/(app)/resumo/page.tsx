@@ -5,6 +5,7 @@ import { exigirUsuario } from "@/lib/auth";
 import { CONSERVACOES } from "@/lib/bens";
 import { queryDosFiltros } from "@/lib/consultas-bens";
 import { AGRUPAMENTOS, type Agrupamento, type Contagem } from "@/lib/resumo";
+import { LembrarLista } from "@/components/lembrar-lista";
 import { FormFiltros } from "../bens/form-filtros";
 import { MenusFiltro } from "../bens/menus-filtro";
 import { carregarResumo } from "./dados";
@@ -54,6 +55,7 @@ export default async function PaginaResumo({ searchParams }: PageProps<"/resumo"
 
   return (
     <>
+      <LembrarLista tela="/resumo" url={url("/resumo", emTabela ? { ver: "tabela", por } : {})} />
       <div className="flex items-start justify-between gap-3">
         <Titulo descricao={filtrando ? filtrosTexto.join(" · ") : "Todos os bens"}>Resumo</Titulo>
         {geral.total > 0 && (

@@ -1,13 +1,30 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
+import { listaLembrada } from "./lembrar-lista";
 import { cx } from "./ui";
 
 export type ItemNav = { href: string; rotulo: string; icone: string };
 
 function ativo(pathname: string, href: string) {
   return href === "/" ? pathname === "/" : pathname.startsWith(href);
+}
+
+/**
+ * Voltar a uma tela pelo menu reabre a lista com os filtros de antes. Clicar no item da
+ * lista em que já se está abre do zero.
+ */
+function useReabrirLista() {
+  const pathname = usePathname();
+  const router = useRouter();
+  return (e: { preventDefault: () => void }, href: string) => {
+    if (pathname === href) return;
+    const url = listaLembrada(href)?.url;
+    if (!url || url === href) return;
+    e.preventDefault();
+    router.push(url);
+  };
 }
 
 function Icone({ d, className }: { d: string; className: string }) {
@@ -30,6 +47,7 @@ function Icone({ d, className }: { d: string; className: string }) {
 /** Menu das telas maiores: em linha no tablet, na lateral no computador. */
 export function NavPrincipal({ itens }: { itens: ItemNav[] }) {
   const pathname = usePathname();
+  const reabrir = useReabrirLista();
   return (
     <nav
       aria-label="Navegação principal"
@@ -40,6 +58,7 @@ export function NavPrincipal({ itens }: { itens: ItemNav[] }) {
         <Link
           key={item.href}
           href={item.href}
+          onNavigate={(e) => reabrir(e, item.href)}
           aria-current={ativo(pathname, item.href) ? "page" : undefined}
           className={cx(
             "flex items-center gap-3 rounded-[10px] px-3 py-2 text-sm font-semibold lg:px-4 lg:py-2.5 lg:text-base",
@@ -60,6 +79,7 @@ export function NavPrincipal({ itens }: { itens: ItemNav[] }) {
 /** Barra fixa no rodapé (celular). */
 export function NavRodape({ itens }: { itens: ItemNav[] }) {
   const pathname = usePathname();
+  const reabrir = useReabrirLista();
   return (
     <nav
       className="fixed inset-x-0 bottom-0 z-10 border-t border-slate-200 bg-white pb-[env(safe-area-inset-bottom)] sm:hidden"
@@ -70,6 +90,7 @@ export function NavRodape({ itens }: { itens: ItemNav[] }) {
           <li key={item.href} className="flex-1">
             <Link
               href={item.href}
+              onNavigate={(e) => reabrir(e, item.href)}
               className={cx(
                 "flex flex-col items-center gap-0.5 py-2 text-xs font-semibold",
                 ativo(pathname, item.href) ? "text-blue-700" : "text-slate-600",

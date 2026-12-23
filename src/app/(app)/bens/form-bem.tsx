@@ -6,9 +6,9 @@ import type { OrigemBem, TipoCategoria } from "@/db/schema";
 import { CONSERVACOES, MAX_FOTOS, ORIGENS, separarDigitados, STATUS, type DadosBem } from "@/lib/bens";
 import { prepararImagem } from "@/lib/imagem";
 import { classificarNumero, FORMATOS } from "@/lib/patrimonio";
-import { cobraSerie } from "@/lib/pendencias";
+import { cobraSerie, ehMonitorSemNumero } from "@/lib/pendencias";
 import { prepararFotos, salvarBem, type ResultadoSalvar } from "./actions";
-import { AvisoMonitor, AvisoPatrimonio } from "./avisos-numero";
+import { AvisoFormato, AvisoMonitor, AvisoPatrimonio } from "./avisos-numero";
 
 type FotoNoForm =
   | { tipo: "salva"; chave: string; chaveMiniatura: string; preview: string }
@@ -47,6 +47,10 @@ export type BemParaEdicao = {
 
 const CHAVE_ULTIMO_LOCAL = "patrimonio:ultimoLocal";
 
+const semRepetir = (texto: string) => [...new Set(separarDigitados(texto))];
+const trocarNumero = (texto: string, de: string, para: string) =>
+  separarDigitados(texto).map((v) => (v === de ? para : v)).join("\n");
+
 // crypto.randomUUID não existe em http:// pelo IP da rede.
 let contadorFotos = 0;
 
@@ -65,7 +69,7 @@ export function FormBem({
   licencas: string[];
   bem?: BemParaEdicao;
   inicial?: InicialBem;
-  /** Aba de Pendências para onde ir depois de salvar. */
+  /** Lista de Bens ou aba de Pendências de onde se veio. */
   voltar?: string;
 }) {
   const [categoriaId, setCategoriaId] = useState(bem?.categoriaId ?? inicial?.categoriaId ?? "");
@@ -78,6 +82,7 @@ export function FormBem({
     bem?.computador?.temMonitor == null ? "" : !bem.computador.temMonitor ? "nao" : bem.computador.monitorMesmoPatrimonio ? "mesmo" : bem.computador.monitorSemPatrimonio ? "sem" : "sim",
   );
   const [monitores, setMonitores] = useState(bem?.computador?.monitores.join("\n") ?? "");
+  const [secundarios, setSecundarios] = useState(bem?.numerosSecundarios.join("\n") ?? "");
   const [fotos, setFotos] = useState<FotoNoForm[]>(
     () => bem?.fotos.map((f) => ({ tipo: "salva", ...f, preview: `/${f.chaveMiniatura}` })) ?? [],
   );
@@ -171,7 +176,7 @@ export function FormBem({
     const dados: DadosBem = {
       numeroPrincipal: semPatrimonio ? "" : principal,
       semPatrimonio,
-      numerosSecundarios: txt("numerosSecundarios"),
+      numerosSecundarios: secundarios,
       descricao: txt("descricao"),
       categoriaId,
       marca: txt("marca"),
@@ -245,11 +250,21 @@ export function FormBem({
           <Campo rotulo="Outros números ou códigos" htmlFor="numerosSecundarios" dica="Um por linha. Servem no lugar da série quando o bem não tem uma.">
             <Textarea
               id="numerosSecundarios"
-              name="numerosSecundarios"
               rows={1}
-              defaultValue={bem?.numerosSecundarios.join("\n")}
+              value={secundarios}
+              onChange={(e) => setSecundarios(e.target.value)}
               autoComplete="off"
             />
+            <div aria-live="polite" className="space-y-1">
+              {semRepetir(secundarios).slice(0, 5).map((valor, i) => (
+                <AvisoFormato
+                  key={i}
+                  valor={valor}
+                  origem={origem}
+                  aoCorrigir={(numero) => setSecundarios(trocarNumero(secundarios, valor, numero))}
+                />
+              ))}
+            </div>
           </Campo>
         </div>
         <Campo rotulo="Descrição *" htmlFor="descricao" dica="Ex.: Monitor AOC 24P1U">
@@ -373,17 +388,18 @@ export function FormBem({
               <Textarea id="monitores" rows={2} value={monitores} onChange={(e) => setMonitores(e.target.value)} autoComplete="off" />
               {temMonitor === "sim" && (
                 <div aria-live="polite" className="space-y-2">
-                  {[...new Set(separarDigitados(monitores))].slice(0, 5).map((valor, i) => (
-                    <AvisoMonitor
-                      key={i}
-                      valor={valor}
-                      numeroDoPc={semPatrimonio ? "" : principal}
-                      ignorar={ignorar}
-                      aoEscolher={(numero) =>
-                        setMonitores(separarDigitados(monitores).map((v) => (v === valor ? numero : v)).join("\n"))
-                      }
-                    />
-                  ))}
+                  {semRepetir(monitores).slice(0, 5).map((valor, i) => {
+                    const trocar = (numero: string) => setMonitores(trocarNumero(monitores, valor, numero));
+                    return (
+                      <div key={i} className="space-y-1">
+                        {/* O código interno e o "X" (tem, mas não se sabe o número) não são patrimônio. */}
+                        {!/^BEM-\d+$/i.test(valor) && !ehMonitorSemNumero(valor) && (
+                          <AvisoFormato valor={valor} origem={origem} aoCorrigir={trocar} />
+                        )}
+                        <AvisoMonitor valor={valor} numeroDoPc={semPatrimonio ? "" : principal} ignorar={ignorar} aoEscolher={trocar} />
+                      </div>
+                    );
+                  })}
                 </div>
               )}
             </Campo>

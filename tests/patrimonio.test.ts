@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { classificarNumero, ehSemPatrimonio, separarNumeros, sugerirNumeroPadrao } from "@/lib/patrimonio";
+import { classificarNumero, conferirFormato, ehSemPatrimonio, separarNumeros, sugerirNumeroPadrao } from "@/lib/patrimonio";
 
 describe("números de patrimônio", () => {
   it("classifica os formatos aceitos", () => {
@@ -8,6 +8,15 @@ describe("números de patrimônio", () => {
     expect(classificarNumero("009902", "procon")).toBe("antigo");
     expect(classificarNumero("09904", "procon")).toBe("antigo");
     expect(classificarNumero("9901", "sebrae")).toBe("sebrae");
+  });
+
+  it("confere o formato enquanto se digita, com a correção provável", () => {
+    expect(conferirFormato("77000000090001", "procon")).toMatchObject({ ok: true, sugestao: null });
+    expect(conferirFormato("770000000090002", "procon")).toMatchObject({ ok: false, sugestao: "77000000090002" });
+    expect(conferirFormato("770000000090002", "procon").texto).toMatch(/15 dígitos/);
+    expect(conferirFormato("ABC-1", "procon")).toEqual({ ok: false, texto: "Fora do padrão", sugestao: null });
+    expect(conferirFormato("9901", "sebrae").ok).toBe(true);
+    expect(conferirFormato("9901", "procon").ok).toBe(false);
   });
 
   it("marca como fora do padrão o 77 com dígitos a mais ou a menos", () => {

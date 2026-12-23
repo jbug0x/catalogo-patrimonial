@@ -6,7 +6,7 @@ import { BotaoEnviar, FormAcao } from "@/components/form-acao";
 import { Campo, Cartao, Select, Textarea, Titulo } from "@/components/ui";
 import { exigirEditor } from "@/lib/auth";
 import { obterBem, opcoesDeCadastro } from "@/lib/consultas-bens";
-import { voltarParaPendencias } from "@/lib/voltar";
+import { destinoDepoisDeSalvar, lerVoltar } from "@/lib/voltar";
 import { moverBem } from "../../actions";
 
 export const metadata: Metadata = { title: "Mover bem" };
@@ -14,10 +14,11 @@ export const metadata: Metadata = { title: "Mover bem" };
 export default async function PaginaMoverBem({ params, searchParams }: PageProps<"/bens/[id]/mover">) {
   await exigirEditor();
   const { id } = await params;
-  const voltar = voltarParaPendencias((await searchParams).voltar);
+  const voltar = lerVoltar((await searchParams).voltar);
   if (!z.uuid().safeParse(id).success) notFound();
   const [bem, opcoes] = await Promise.all([obterBem(id), opcoesDeCadastro()]);
   if (!bem) notFound();
+  const volta = destinoDepoisDeSalvar(bem.id, null, voltar);
 
   const numero = bem.numeros.find((n) => n.tipo === "principal")?.numero ?? bem.codigo;
   // O local/setor atual aparece no menu mesmo se foi desativado.
@@ -26,8 +27,8 @@ export default async function PaginaMoverBem({ params, searchParams }: PageProps
 
   return (
     <div className="max-w-lg">
-      <Link href={voltar ?? `/bens/${bem.id}`} className="mb-3 inline-block text-sm text-blue-700">
-        ‹ {voltar ? "Pendências" : "Voltar"}
+      <Link href={volta} className="mb-3 inline-block text-sm text-blue-700">
+        ‹ {volta === voltar ? "Pendências" : "Voltar"}
       </Link>
       <Titulo descricao={`${numero} · ${bem.descricao}`}>Mover bem</Titulo>
       <Cartao>

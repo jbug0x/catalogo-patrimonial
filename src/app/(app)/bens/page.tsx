@@ -7,8 +7,11 @@ import { rotuloStatus } from "@/lib/bens";
 import { BENS_POR_PAGINA, idsDoFiltro, lerFiltros, listarBens, opcoesDeCadastro, queryDosFiltros } from "@/lib/consultas-bens";
 import { painelDePendencias } from "@/lib/pendencias-bd";
 import { podeEditar } from "@/lib/perfis";
+import { comVoltar } from "@/lib/voltar";
+import { LembrarLista } from "@/components/lembrar-lista";
 import { FormFiltros } from "./form-filtros";
 import { MenusFiltro } from "./menus-filtro";
+import { AvisoExcluido } from "./aviso-excluido";
 import { MarcarBem, SelecaoLote } from "./selecao-lote";
 
 export const metadata: Metadata = { title: "Bens" };
@@ -40,6 +43,7 @@ export default async function PaginaBens({ searchParams }: PageProps<"/bens">) {
     const s = queryDosFiltros(parametros, p > 1 ? { pagina: String(p) } : {});
     return s ? `/bens?${s}` : "/bens";
   };
+  const estaLista = linkPagina(pagina);
   const plural = total === 1 ? "bem" : "bens";
 
   const ativos = <T extends { ativo: boolean }>(l: T[]) => l.filter((x) => x.ativo);
@@ -55,7 +59,7 @@ export default async function PaginaBens({ searchParams }: PageProps<"/bens">) {
           return (
             <li key={b.id} className="flex items-center">
               <MarcarBem id={b.id} rotulo={b.numero ?? b.codigo} />
-              <Link href={`/bens/${b.id}`} className="flex min-w-0 flex-1 items-center gap-3 px-3 py-2.5 hover:bg-slate-50">
+              <Link href={comVoltar(`/bens/${b.id}`, estaLista)} className="flex min-w-0 flex-1 items-center gap-3 px-3 py-2.5 hover:bg-slate-50">
                 {b.miniatura && (
                   <div className="size-12 shrink-0 overflow-hidden rounded-lg bg-slate-100">
                     {/* eslint-disable-next-line @next/next/no-img-element -- foto protegida por login */}
@@ -98,6 +102,8 @@ export default async function PaginaBens({ searchParams }: PageProps<"/bens">) {
 
   return (
     <>
+      <LembrarLista tela="/bens" url={estaLista} />
+      <AvisoExcluido codigo={sp.excluido} />
       <div className="mb-4 flex items-start gap-3">
         <div className="flex-1">
           <Titulo descricao={`${total.toLocaleString("pt-BR")} ${plural} ${filtrando ? (total === 1 ? "encontrado" : "encontrados") : total === 1 ? "cadastrado" : "cadastrados"}`}>
@@ -105,14 +111,14 @@ export default async function PaginaBens({ searchParams }: PageProps<"/bens">) {
           </Titulo>
         </div>
         {editor && (
-          <Link href="/bens/novo" className={classesBotao("primario")}>
+          <Link href={comVoltar("/bens/novo", estaLista)} className={classesBotao("primario")}>
             + Novo
           </Link>
         )}
       </div>
 
       <Cartao className="mb-4">
-        <FormFiltros>
+        <FormFiltros key={queryDosFiltros(parametros)}>
           <div className="grid gap-2 sm:grid-cols-[1fr_auto]">
             <Input
               name="q"

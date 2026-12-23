@@ -10,8 +10,8 @@ import { db } from "@/db";
 import { FORMATOS } from "@/lib/patrimonio";
 import { TIPOS_PENDENCIA } from "@/lib/pendencias";
 import { painelDePendencias } from "@/lib/pendencias-bd";
-import { podeEditar } from "@/lib/perfis";
-import { comVoltar, voltarParaPendencias } from "@/lib/voltar";
+import { ehAdministrador, podeEditar } from "@/lib/perfis";
+import { comVoltar, lerVoltar, nomeDoVoltar } from "@/lib/voltar";
 
 export const metadata: Metadata = { title: "Bem" };
 
@@ -42,7 +42,7 @@ export default async function PaginaBem({ params, searchParams }: PageProps<"/be
   const usuario = await exigirUsuario();
   const { id } = await params;
   const { salvo, voltar: voltarPara } = await searchParams;
-  const voltar = voltarParaPendencias(voltarPara);
+  const voltar = lerVoltar(voltarPara);
   if (!z.uuid().safeParse(id).success) notFound();
 
   const [bem, painel] = await Promise.all([obterBem(id), painelDePendencias(db)]);
@@ -69,14 +69,14 @@ export default async function PaginaBem({ params, searchParams }: PageProps<"/be
   return (
     <>
       <Link href={voltar ?? "/bens"} className="mb-3 inline-block text-sm text-blue-700">
-        ‹ {voltar ? "Pendências" : "Bens"}
+        ‹ {nomeDoVoltar(voltar)}
       </Link>
 
       {aviso && (
         <div role="status" className="mb-4 flex flex-wrap items-center gap-3 rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-800">
           <span>{aviso}</span>
           {salvo === "criado" && (
-            <Link href="/bens/novo" className="font-medium underline">
+            <Link href={comVoltar("/bens/novo", voltar)} className="font-medium underline">
               Cadastrar outro bem
             </Link>
           )}
@@ -110,6 +110,11 @@ export default async function PaginaBem({ params, searchParams }: PageProps<"/be
             <Link href={comVoltar(`/bens/${bem.id}/editar`, voltar)} className={classesBotao("secundario", true)}>
               Editar
             </Link>
+            {ehAdministrador(usuario.perfil) && (
+              <Link href={comVoltar(`/bens/${bem.id}/excluir`, voltar)} className={classesBotao("perigo", true)}>
+                Excluir
+              </Link>
+            )}
           </div>
         )}
       </header>
@@ -138,7 +143,7 @@ export default async function PaginaBem({ params, searchParams }: PageProps<"/be
                   {outros.length > 0 && (
                     <p className="flex flex-wrap gap-x-3">
                       {outros.map((o) => (
-                        <Link key={o} href={`/bens/${o}`} className="text-blue-800 underline">
+                        <Link key={o} href={comVoltar(`/bens/${o}`, voltar)} className="text-blue-800 underline">
                           {painel.bens.get(o)?.codigo} · {painel.bens.get(o)?.rotulo}
                         </Link>
                       ))}
@@ -229,7 +234,7 @@ export default async function PaginaBem({ params, searchParams }: PageProps<"/be
                     )}
                     {bem.computador.monitores.map((m) =>
                       m.monitorId ? (
-                        <Link key={m.id} href={`/bens/${m.monitorId}`} className="block text-blue-700 underline">
+                        <Link key={m.id} href={comVoltar(`/bens/${m.monitorId}`, voltar)} className="block text-blue-700 underline">
                           {m.numero ?? m.codigo} · {m.descricao}
                         </Link>
                       ) : (
@@ -261,7 +266,7 @@ export default async function PaginaBem({ params, searchParams }: PageProps<"/be
                 {bem.usadoPor.map((p, i) => (
                   <span key={p.id}>
                     {i > 0 && ", "}
-                    <Link href={`/bens/${p.id}`} className="text-blue-700 underline">
+                    <Link href={comVoltar(`/bens/${p.id}`, voltar)} className="text-blue-700 underline">
                       {p.nomeRede ?? "computador"}
                     </Link>
                   </span>

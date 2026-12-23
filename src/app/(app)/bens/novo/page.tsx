@@ -5,7 +5,7 @@ import { Titulo } from "@/components/ui";
 import { exigirEditor } from "@/lib/auth";
 import { licencasUsadas, obterBem, opcoesDeCadastro } from "@/lib/consultas-bens";
 import { ehSemPatrimonio } from "@/lib/patrimonio";
-import { voltarParaPendencias } from "@/lib/voltar";
+import { comVoltar, lerVoltar } from "@/lib/voltar";
 import { FormBem, type InicialBem } from "../form-bem";
 
 export const metadata: Metadata = { title: "Novo bem" };
@@ -17,7 +17,7 @@ export default async function PaginaNovoBem({ searchParams }: PageProps<"/bens/n
   await exigirEditor();
   const sp = await searchParams;
   const pcId = uuid(sp.monitorDe);
-  const voltar = voltarParaPendencias(sp.voltar);
+  const voltar = lerVoltar(sp.voltar);
   const [opcoes, licencas, pc] = await Promise.all([opcoesDeCadastro(), licencasUsadas(), pcId ? obterBem(pcId) : null]);
 
   let inicial: InicialBem | undefined;
@@ -38,7 +38,7 @@ export default async function PaginaNovoBem({ searchParams }: PageProps<"/bens/n
 
   return (
     <div className="max-w-3xl">
-      <Link href={inicial ? `/bens/${pc!.id}` : "/bens"} className="mb-3 inline-block text-sm text-blue-700">
+      <Link href={inicial ? comVoltar(`/bens/${pc!.id}`, voltar) : (voltar ?? "/bens")} className="mb-3 inline-block text-sm text-blue-700">
         ‹ {inicial ? nomePc : "Bens"}
       </Link>
       <Titulo descricao={inicial ? `Ao salvar, ele fica ligado ao computador ${nomePc}.` : undefined}>

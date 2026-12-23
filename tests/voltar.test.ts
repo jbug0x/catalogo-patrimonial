@@ -1,18 +1,42 @@
 import { describe, expect, it } from "vitest";
-import { comVoltar, destinoDepoisDeSalvar, voltarParaPendencias } from "@/lib/voltar";
+import { comVoltar, destinoDepoisDeSalvar, lerVoltar } from "@/lib/voltar";
 
-describe("voltar para Pendências", () => {
-  it("aceita só a tela de Pendências", () => {
-    expect(voltarParaPendencias("/pendencias?tipo=sem_setor&pagina=2")).toBe("/pendencias?tipo=sem_setor&pagina=2");
-    for (const v of ["https://exemplo.com", "//exemplo.com/pendencias?tipo=a", "/pendencias?tipo=a&x=//b", "/bens", undefined, ["/pendencias?tipo=a"]]) {
-      expect(voltarParaPendencias(v)).toBeUndefined();
+describe("voltar para a tela de onde se veio", () => {
+  it("aceita só Bens e Pendências", () => {
+    expect(lerVoltar("/pendencias?tipo=sem_setor&pagina=2")).toBe("/pendencias?tipo=sem_setor&pagina=2");
+    expect(lerVoltar("/bens?origem=sebrae&pagina=3")).toBe("/bens?origem=sebrae&pagina=3");
+    expect(lerVoltar("/bens")).toBe("/bens");
+    for (const v of [
+      "https://exemplo.com",
+      "//exemplo.com/bens?q=a",
+      "/bens/../admin",
+      "/bens/novo",
+      "\\\\exemplo.com",
+      "/pendencias?tipo=a&x=//b",
+      undefined,
+      ["/bens"],
+    ]) {
+      expect(lerVoltar(v)).toBeUndefined();
     }
   });
-  it("leva de volta com o aviso, ou para a ficha", () => {
+  it("descarta da lista o que não é filtro", () => {
+    expect(lerVoltar("/bens?origem=sebrae&salvo=editado&voltar=//x")).toBe("/bens?origem=sebrae");
+  });
+  it("busca com acento, espaço e & vai e volta igual", () => {
+    const lista = `/bens?${new URLSearchParams({ q: "sala 1 & café", origem: "sebrae" })}`;
+    const link = new URL(comVoltar("/bens/1", lista), "http://x");
+    expect(lerVoltar(link.searchParams.get("voltar"))).toBe(lista);
+  });
+  it("Pendências: volta para a aba com o aviso", () => {
     const v = "/pendencias?tipo=sem_setor";
     expect(comVoltar("/bens/1/editar", v)).toBe("/bens/1/editar?voltar=%2Fpendencias%3Ftipo%3Dsem_setor");
     expect(destinoDepoisDeSalvar("1", "editado", v)).toBe(`${v}&salvo=editado&bem=1`);
-    expect(destinoDepoisDeSalvar("1", "editado", undefined)).toBe("/bens/1?salvo=editado");
     expect(destinoDepoisDeSalvar("1", null, v)).toBe(v);
+  });
+  it("Bens: volta para a ficha, que guarda os filtros", () => {
+    expect(destinoDepoisDeSalvar("1", "editado", undefined)).toBe("/bens/1?salvo=editado");
+    const ficha = new URL(destinoDepoisDeSalvar("1", "editado", "/bens?origem=sebrae"), "http://x");
+    expect(ficha.pathname).toBe("/bens/1");
+    expect(lerVoltar(ficha.searchParams.get("voltar"))).toBe("/bens?origem=sebrae");
   });
 });

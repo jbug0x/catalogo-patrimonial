@@ -2,6 +2,8 @@
 
 import { useEffect, useState, type ReactNode } from "react";
 import { cx } from "@/components/ui";
+import type { OrigemBem } from "@/db/schema";
+import { conferirFormato } from "@/lib/patrimonio";
 import type { BemComNumero, ResultadoBusca } from "@/lib/busca-numero";
 
 const MINIMO = 3;
@@ -102,6 +104,28 @@ export function AvisoPatrimonio({ valor, ignorar, ehMonitor }: { valor: string; 
         </Caixa>
       )}
     </div>
+  );
+}
+
+/** Formato de um número dos campos que aceitam vários. Só avisa: dá para salvar do mesmo jeito. */
+export function AvisoFormato({ valor, origem, aoCorrigir }: { valor: string; origem: OrigemBem; aoCorrigir: (numero: string) => void }) {
+  const { ok, texto, sugestao } = conferirFormato(valor, origem);
+  if (ok) {
+    return (
+      <p className="text-xs break-all text-slate-600">
+        {valor}: {texto}
+      </p>
+    );
+  }
+  return (
+    <Caixa cor="alerta">
+      {valor}: {texto}.
+      {sugestao && (
+        <button type="button" onClick={() => aoCorrigir(sugestao)} className="ml-1 font-medium underline">
+          Usar {sugestao}
+        </button>
+      )}
+    </Caixa>
   );
 }
 
