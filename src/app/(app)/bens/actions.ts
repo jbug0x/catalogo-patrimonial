@@ -19,7 +19,7 @@ import {
 } from "@/db/schema";
 import { prepararUploadFoto, REGEX_CHAVE, removerArquivos } from "@/lib/armazenamento";
 import { registrarAuditoria } from "@/lib/auditoria";
-import { exigirEditor, ipDaRequisicao } from "@/lib/auth";
+import { exigirAdmin, exigirEditor, ipDaRequisicao } from "@/lib/auth";
 import {
   esquemaBem,
   esquemaLote,
@@ -33,11 +33,12 @@ import {
   type DadosBem,
   type DadosLote,
 } from "@/lib/bens";
+import { excluirBem } from "@/lib/excluir";
 import { primeiroErro, type EstadoForm } from "@/lib/formularios";
 import { aplicarLote, ErroLote } from "@/lib/lote";
 import { ligarMonitor, resolverMonitores } from "@/lib/monitores";
 import { classificarNumero } from "@/lib/patrimonio";
-import { destinoDepoisDeSalvar, voltarParaPendencias } from "@/lib/voltar";
+import { comParametros, destinoDepoisDeSalvar, lerVoltar } from "@/lib/voltar";
 
 export type ResultadoSalvar = {
   erro?: string;
@@ -66,13 +67,13 @@ async function nomeDe(tabela: typeof locais | typeof setores | typeof categorias
 }
 
 /**
- * Cria (id = null) ou atualiza um bem e redireciona para a ficha dele, ou para a
- * aba de Pendências de onde se veio (`voltar`). Dado faltando ou em
+ * Cria (id = null) ou atualiza um bem e redireciona para a ficha dele (que guarda o
+ * caminho de volta para a lista), ou para a aba de Pendências de onde se veio (`voltar`). Dado faltando ou em
  * conflito (número repetido, fora do padrão, monitor não cadastrado…) não impede salvar:
  * aparece nas pendências, calculadas a partir do que foi gravado.
  */
 export async function salvarBem(id: string | null, dados: DadosBem, voltarPara?: string): Promise<ResultadoSalvar> {
-  const voltar = voltarParaPendencias(voltarPara);
+  const voltar = lerVoltar(voltarPara);
   const usuario = await exigirEditor();
   const ip = await ipDaRequisicao();
 
@@ -394,7 +395,20 @@ export async function moverBem(id: string, voltar: string | undefined, _: Estado
     });
   });
   revalidatePath("/", "layout");
-  redirect(destinoDepoisDeSalvar(id, "movido", voltarParaPendencias(voltar)));
+  redirect(destinoDepoisDeSalvar(id, "movido", lerVoltar(voltar)));
+}
+
+/** Apaga de vez um bem cadastrado por engano e volta para a lista de onde se veio. */
+export async function excluir(id: string, voltar: string | undefined, _: EstadoForm, dados: FormData): Promise<EstadoForm> {
+  const usuario = await exigirAdmin();
+  if (!z.uuid().safeParse(id).success) return { erro: "Bem não encontrado." };
+  const motivo = z.string().trim().min(3, "Informe o motivo.").max(500, "Motivo muito longo.").safeParse(dados.get("motivo") ?? "");
+  if (!motivo.success) return { erro: primeiroErro(motivo.error) };
+  const r = await excluirBem(db, id, motivo.data, { usuarioId: usuario.id, ip: await ipDaRequisicao() });
+  if (!r) return { erro: "Este bem já não existe." };
+  await removerArquivos(r.arquivos);
+  revalidatePath("/", "layout");
+  redirect(comParametros(lerVoltar(voltar) ?? "/bens", { excluido: r.codigo }));
 }
 
 /** Preenche local, setor, conservação, monitor e/ou "sem patrimônio" de vários bens de uma vez. */

@@ -56,6 +56,17 @@ export function sugerirNumeroPadrao(numero: string): string | null {
   return null;
 }
 
+/** Conferência de um número enquanto se digita, para os campos com vários números. */
+export function conferirFormato(numero: string, origem: OrigemBem): { ok: boolean; texto: string; sugestao: string | null } {
+  const formato = classificarNumero(numero, origem);
+  if (formato !== "fora_padrao") return { ok: true, texto: FORMATOS[formato], sugestao: null };
+  return {
+    ok: false,
+    texto: numero.startsWith("77") && /^\d+$/.test(numero) ? `Fora do padrão: tem ${numero.length} dígitos, e o padrão tem 14` : "Fora do padrão",
+    sugestao: sugerirNumeroPadrao(numero),
+  };
+}
+
 /** Tipo provável de uma categoria nova, pelo nome. O administrador pode mudar em Cadastros. */
 export function tipoCategoriaPeloNome(nome: string | null): TipoCategoria {
   const n = normalizarTexto(nome ?? "");

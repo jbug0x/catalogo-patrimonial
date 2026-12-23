@@ -5,7 +5,7 @@ import { z } from "zod";
 import { Titulo } from "@/components/ui";
 import { exigirEditor } from "@/lib/auth";
 import { licencasUsadas, obterBem, opcoesDeCadastro } from "@/lib/consultas-bens";
-import { voltarParaPendencias } from "@/lib/voltar";
+import { destinoDepoisDeSalvar, lerVoltar } from "@/lib/voltar";
 import { FormBem } from "../../form-bem";
 
 export const metadata: Metadata = { title: "Editar bem" };
@@ -13,10 +13,11 @@ export const metadata: Metadata = { title: "Editar bem" };
 export default async function PaginaEditarBem({ params, searchParams }: PageProps<"/bens/[id]/editar">) {
   await exigirEditor();
   const { id } = await params;
-  const voltar = voltarParaPendencias((await searchParams).voltar);
+  const voltar = lerVoltar((await searchParams).voltar);
   if (!z.uuid().safeParse(id).success) notFound();
   const [bem, opcoes, licencas] = await Promise.all([obterBem(id), opcoesDeCadastro(), licencasUsadas()]);
   if (!bem) notFound();
+  const volta = destinoDepoisDeSalvar(bem.id, null, voltar);
 
   // A categoria atual aparece no menu mesmo se foi desativada.
   const categorias =
@@ -27,8 +28,8 @@ export default async function PaginaEditarBem({ params, searchParams }: PageProp
 
   return (
     <div className="max-w-3xl">
-      <Link href={voltar ?? `/bens/${bem.id}`} className="mb-3 inline-block text-sm text-blue-700">
-        ‹ {voltar ? "Pendências" : "Voltar"}
+      <Link href={volta} className="mb-3 inline-block text-sm text-blue-700">
+        ‹ {volta === voltar ? "Pendências" : "Voltar"}
       </Link>
       <Titulo descricao={`${bem.codigo} · Local e setor mudam pelo botão Mover, que registra o motivo.`}>Editar bem</Titulo>
       <FormBem

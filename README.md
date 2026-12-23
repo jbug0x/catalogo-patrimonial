@@ -46,8 +46,10 @@ Bens que já estão no sistema (mesmo patrimônio ou, sem ele, mesma série) fic
 
 - **Importação** da planilha (`Admin > Importar planilha` ou `pnpm importar`): você escolhe as tabelas e diz o que é cada coluna, confere a prévia e só então grava. Veja [Importar planilha](#importar-planilha).
 - **Bens:** listagem com busca (número, código, série, nome na rede, descrição, marca, modelo, local, setor; sem diferenciar acentos), filtros e paginação; ficha completa; cadastro e edição com fotos; dados de computador (nome na rede, licença, guichê, monitores vinculados); status e origem.
+- **Exclusão** de bem cadastrado por engano, só pelo Administrador, com motivo e confirmação. Um retrato do bem fica na auditoria. Bem que saiu de uso não se exclui: recebe o status "Baixado".
+- **Voltar para onde estava:** a lista de Bens, as Pendências e o Resumo guardam os filtros, a página e a posição enquanto a aba do navegador estiver aberta. Clicar no menu da lista em que já se está limpa os filtros.
 - **Movimentação** com motivo obrigatório e histórico (quem, quando, de onde, para onde).
-- **Auditoria** de toda criação, edição, movimentação, importação e alteração de cadastros.
+- **Auditoria** de toda criação, edição, exclusão, movimentação, importação e alteração de cadastros.
 - **Cadastros** de setores, locais e categorias (renomear e desativar).
 - **Perfis:** Administrador (tudo), Técnico (cadastra, edita e move bens) e Consulta (só vê).
 
