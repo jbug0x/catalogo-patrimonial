@@ -71,7 +71,7 @@ Em desenvolvimento as fotos ficam na pasta `./arquivos` (`ARMAZENAMENTO=local`).
 
 ## Subir em produção (servidor com Docker)
 
-> A produção oficial roda no servidor da Prodest, que não tem internet. Para publicar nele, siga [infra/servidor/README.md](infra/servidor/README.md).
+> Para instalar num servidor sem acesso à internet, siga [infra/servidor/README.md](infra/servidor/README.md).
 
 ```bash
 cp .env.example .env        # senha forte do Postgres, SEGREDO_APP; COOKIE_SEGURO=true se for HTTPS
@@ -141,7 +141,7 @@ scripts/                migrar, criar admin, importar, CORS do R2
 
 ## Identidade visual
 
-A mesma do Hub do Procon-ES (repositório `hub-procon-es`, `docs/design/identidade-visual.md`): azul `#004890`, dourado `#c09820`, petróleo no rodapé, Nunito nos títulos e Open Sans no texto. As cores ficam em `src/app/globals.css`, que troca as escalas do Tailwind (`blue`, `slate`, `amber`, `red`, `emerald`); não use cor solta nas telas. Cabeçalho e rodapé: `src/components/cabecalho.tsx`. A marca é só texto até termos o arquivo oficial da logo.
+A do Procon-ES: azul `#004890`, dourado `#c09820`, petróleo no rodapé, Nunito nos títulos e Open Sans no texto. As cores ficam em `src/app/globals.css`, que troca as escalas do Tailwind (`blue`, `slate`, `amber`, `red`, `emerald`); não use cor solta nas telas. Cabeçalho e rodapé: `src/components/cabecalho.tsx`. A marca é só texto até termos o arquivo oficial da logo.
 
 ## Próximas fases
 

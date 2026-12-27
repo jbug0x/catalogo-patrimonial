@@ -1,4 +1,4 @@
-# Servidor da Prodest (sem internet): as imagens chegam prontas. Roteiro no README desta pasta.
+# Servidor sem internet: as imagens chegam prontas. Roteiro no README desta pasta.
 name: patrimonio
 
 x-logs: &logs
@@ -54,7 +54,6 @@ services:
     volumes:
       - arquivos:/app/arquivos
     ports:
-      # A porta 80 é do Hub do Procon.
       - "${APP_PORTA:-3000}:3000"
     depends_on:
       migrar:
