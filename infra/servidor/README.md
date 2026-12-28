@@ -45,8 +45,8 @@ Copie também para fora do servidor.
 ```bash
 cd <pasta do sistema>
 docker compose stop app
-docker compose exec -T db pg_restore -U patrimonio -d patrimonio --clean --if-exists < <pasta de backup>/banco_<data>.dump
-docker compose run --rm --no-deps -T --user root --entrypoint tar app -C /app/arquivos -xzpf - < <pasta de backup>/fotos_<data>.tar.gz
+docker compose exec -T db pg_restore -U patrimonio -d patrimonio --clean --if-exists < "<pasta de backup>/banco_<data>.dump"
+docker compose run --rm --no-deps -T --user root --entrypoint tar app -C /app/arquivos -xzpf - < "<pasta de backup>/fotos_<data>.tar.gz"
 docker compose start app
 ```
 
