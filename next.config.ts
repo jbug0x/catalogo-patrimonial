@@ -11,6 +11,9 @@ const ipsLocais = Object.values(networkInterfaces())
 const nextConfig: NextConfig = {
   // Gera um servidor Node enxuto em .next/standalone, usado pela imagem Docker.
   output: "standalone",
+  // Fica fora do empacotamento: o unzipper, usado pelo exceljs, cita o SDK da AWS (opcional,
+  // não instalado) e o Turbopack não compila sem ele.
+  serverExternalPackages: ["exceljs"],
   // Só vale para o `next dev`.
   allowedDevOrigins: ipsLocais,
   experimental: {
