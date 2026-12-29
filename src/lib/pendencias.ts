@@ -6,7 +6,7 @@ import { normalizarTexto, sugerirNumeroPadrao } from "./patrimonio";
 export type BemParaPendencias = {
   /** uuid do bem, ou um id provisório na prévia da importação. */
   id: string;
-  /** Como o bem aparece nas listas: "PCTESTE04", "PC Itautec (Sala GTI)"… */
+  /** Como o bem aparece nas listas: "PCTESTE04", "PC Itautec (Sala 101)"… */
   rotulo: string;
   categoria: string | null;
   tipo: TipoCategoria;

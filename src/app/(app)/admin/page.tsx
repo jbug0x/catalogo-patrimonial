@@ -7,9 +7,10 @@ export const metadata: Metadata = { title: "Administração" };
 
 const ATALHOS = [
   { href: "/admin/importar", titulo: "Importar planilha", texto: "Carregar bens de um .xlsx, com prévia e relatório de pendências." },
-  { href: "/admin/cadastros?tipo=locais", titulo: "Locais", texto: "Sala GTI, NUINF, andares…" },
+  { href: "/admin/cadastros?tipo=locais", titulo: "Locais", texto: "Salas, andares, prédios…" },
   { href: "/admin/cadastros?tipo=setores", titulo: "Setores", texto: "Unidades responsáveis pelos bens." },
   { href: "/admin/cadastros?tipo=categorias", titulo: "Categorias", texto: "Computadores, Monitores, Rede…" },
+  { href: "/admin/aparencia", titulo: "Aparência", texto: "Nome, logo e cores da sua instituição." },
   { href: "/admin/usuarios", titulo: "Usuários", texto: "Acesso e perfis (Administrador, Técnico, Consulta)." },
 ];
 

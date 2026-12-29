@@ -1,6 +1,6 @@
-# Patrimônio GTI/NUINF
+# Controle de Patrimônio
 
-Sistema web, pensado para celular, de controle e vistoria do patrimônio de TI do GTI/NUINF (Procon/ES).
+Sistema web, pensado para celular, para cadastrar, localizar e conferir o patrimônio de uma instituição: computadores, monitores, móveis, equipamentos. É software livre, e cada lugar usa o próprio nome, logo e cores.
 
 **Stack:** Next.js 16 (App Router) · TypeScript · Tailwind · Postgres 17 · Drizzle ORM · Docker · fotos no Cloudflare R2 ou numa pasta do servidor.
 
@@ -128,6 +128,7 @@ src/
     bens/               listagem, novo, [id] (ficha), [id]/editar, [id]/mover
     admin/importar/     prévia, confirmação e relatório da importação
     admin/cadastros/    setores, locais e categorias
+    admin/aparencia/    nome, logo e cores da instituição
     admin/usuarios/     usuários e perfis
   db/schema.ts          tabelas
   lib/patrimonio.ts     formatos de número
@@ -139,12 +140,24 @@ drizzle/                migrações SQL
 scripts/                migrar, criar admin, importar, CORS do R2
 ```
 
-## Identidade visual
+## Personalizar
 
-A do Procon-ES: azul `#004890`, dourado `#c09820`, petróleo no rodapé, Nunito nos títulos e Open Sans no texto. As cores ficam em `src/app/globals.css`, que troca as escalas do Tailwind (`blue`, `slate`, `amber`, `red`, `emerald`); não use cor solta nas telas. Cabeçalho e rodapé: `src/components/cabecalho.tsx`. A marca é só texto até termos o arquivo oficial da logo.
+Em **Admin > Aparência**, sem mexer no código:
+
+- **Textos:** nome do sistema, unidade, instituição e órgão superior.
+- **Logo:** PNG, JPG ou WebP de até 500 KB. Fica no banco e entra no backup.
+- **Cores:** principal, rodapé e destaque. Os outros tons saem da cor principal; se ela for clara demais para texto branco, o sistema usa a versão mais escura mais próxima.
+
+A tela mostra uma prévia antes de salvar. Vale para todos os usuários, para a tela de login, o ícone da aba e o Excel do Resumo.
+
+No código, as telas usam só as cores de `src/app/globals.css` (`blue` é a cor principal; não use cor solta). O padrão fica em `src/lib/aparencia.ts`, e o cálculo dos tons, em `src/lib/cores.ts`.
 
 ## Próximas fases
 
 2. Vistoria pelo celular com leitura de QR/código de barras.
 3. Etiquetas QR em PDF.
 4. Tela de auditoria, Docker revisado, backup e atualização.
+
+## Licença
+
+[GNU AGPL-3.0](LICENSE). Pode usar, copiar, modificar e distribuir. Quem modificar o sistema e o oferecer pela rede precisa dar aos usuários acesso ao código modificado: aponte o link do rodapé para ele em **Admin > Aparência**.

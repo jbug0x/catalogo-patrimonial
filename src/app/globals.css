@@ -1,23 +1,23 @@
 @import "tailwindcss";
 
 /*
- * Identidade visual do Procon-ES, a mesma do Hub (hub-procon-es/docs/design/identidade-visual.md).
- * As escalas do Tailwind são trocadas pelas do guia; as telas seguem usando blue, slate, amber etc.
- * Principal: blue-700. Rosa é só decorativo (não tem contraste para texto).
+ * Paleta do sistema. As escalas do Tailwind são trocadas por estas; as telas seguem usando
+ * blue, slate, amber etc. O azul ("blue") é a cor principal: ele, `rodape` e `destaque` são
+ * os valores iniciais, trocados em app/layout.tsx pelas cores escolhidas em Admin > Aparência.
  */
 @theme {
-  /* azul */
-  --color-blue-50: #f1f7ff;
-  --color-blue-100: #e2ecf9;
-  --color-blue-200: #c9d9ed;
-  --color-blue-300: #a9c0de;
-  --color-blue-400: #7d9ec9;
-  --color-blue-500: #517cb3;
-  --color-blue-600: #3164a3;
-  --color-blue-700: #004890;
-  --color-blue-800: #013974;
-  --color-blue-900: #002550;
-  /* dourado */
+  /* principal */
+  --color-blue-50: #f4f6fb;
+  --color-blue-100: #e5e9f5;
+  --color-blue-200: #cdd4eb;
+  --color-blue-300: #acb7dd;
+  --color-blue-400: #8998cc;
+  --color-blue-500: #6b7cbd;
+  --color-blue-600: #5364af;
+  --color-blue-700: #3f4fa3;
+  --color-blue-800: #303d80;
+  --color-blue-900: #1e2757;
+  /* aviso */
   --color-amber-50: #fff6e1;
   --color-amber-100: #ffe9b6;
   --color-amber-200: #f1d58e;
@@ -29,12 +29,8 @@
   --color-amber-800: #473911;
   --color-amber-900: #2f250c;
   --color-amber-950: #2f250c;
-  /* petroleo */
-  --color-petroleo-500: #0080a5;
-  --color-petroleo-600: #036d8d;
-  /* rosa */
-  --color-rosa-500: #c86673;
-  --color-rosa-600: #934953;
+  --color-rodape: #3b4252;
+  --color-destaque: #e08a3c;
   /* sucesso */
   --color-emerald-50: #e7feeb;
   --color-emerald-100: #d8f4dc;

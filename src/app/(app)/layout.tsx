@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Cabecalho, NomeDoSistema, Rodape } from "@/components/cabecalho";
 import { NavPrincipal, NavRodape, type ItemNav } from "@/components/navegacao";
+import { enderecoDaLogo, lerAparencia } from "@/lib/aparencia-bd";
 import { exigirUsuario } from "@/lib/auth";
 import { sair } from "../login/actions";
 
@@ -15,6 +16,7 @@ const ICONES = {
 
 export default async function LayoutApp({ children }: LayoutProps<"/">) {
   const usuario = await exigirUsuario();
+  const aparencia = await lerAparencia();
 
   const itens: ItemNav[] = [
     { href: "/", rotulo: "Início", icone: ICONES.inicio },
@@ -26,9 +28,9 @@ export default async function LayoutApp({ children }: LayoutProps<"/">) {
 
   return (
     <div className="flex min-h-dvh flex-col pb-16 sm:pb-0">
-      <Cabecalho>
-        <Link href="/" className="rounded focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white">
-          <NomeDoSistema />
+      <Cabecalho textos={aparencia} logo={aparencia.logo && enderecoDaLogo(aparencia.logo)}>
+        <Link href="/" className="min-w-0 rounded focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white">
+          <NomeDoSistema textos={aparencia} />
         </Link>
         <form action="/bens" role="search" className="ml-auto hidden md:block">
           <input
@@ -61,7 +63,7 @@ export default async function LayoutApp({ children }: LayoutProps<"/">) {
         </main>
       </div>
 
-      <Rodape />
+      <Rodape textos={aparencia} codigoFonte={aparencia.codigoFonte} />
       <NavRodape itens={itens} />
     </div>
   );

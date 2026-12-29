@@ -50,7 +50,10 @@ describe("resumo", () => {
 
   it("gera o Excel com os mesmos números e patrimônio como texto", async () => {
     const livro = new ExcelJS.Workbook();
-    await livro.xlsx.load((await gerarExcelResumo(r, linhas, ["Setor: RH"])) as ArrayBuffer);
+    await livro.xlsx.load((await gerarExcelResumo(r, linhas, ["Setor: RH"], { nomeSistema: "Bens", unidade: "TI", corPrincipal: "#c00000" })) as ArrayBuffer);
+    const capa = livro.getWorksheet("Resumo")!;
+    expect(capa.getCell("A1").value).toBe("Bens TI: resumo");
+    expect(capa.getCell("A5").fill).toMatchObject({ fgColor: { argb: "FFC00000" } });
     expect(livro.worksheets.map((w) => w.name)).toEqual([
       "Resumo", "Por categoria", "Por setor", "Por local", "Computadores por setor", "Pendências", "Bens",
     ]);

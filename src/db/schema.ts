@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
 import {
   boolean,
+  check,
   index,
   integer,
   jsonb,
@@ -87,7 +88,7 @@ export const sessoes = pgTable(
 
 // ---------------------------------------------------------------- cadastros de apoio
 
-/** Unidade da organização responsável pelo bem (ADMINISTRATIVO, JURÍDICO, GEAP…). */
+/** Unidade da organização responsável pelo bem (Administrativo, Jurídico…). */
 export const setores = pgTable(
   "setores",
   {
@@ -99,7 +100,7 @@ export const setores = pgTable(
   (t) => [uniqueIndex("setores_nome_unico").on(sql`lower(${t.nome})`)],
 );
 
-/** Lugar físico onde o bem está (Sala GTI, NUINF, Térreo, 5º andar…). */
+/** Lugar físico onde o bem está (Sala 101, Térreo, 5º andar…). */
 export const locais = pgTable(
   "locais",
   {
@@ -121,6 +122,37 @@ export const categorias = pgTable(
     criadoEm: criadoEm(),
   },
   (t) => [uniqueIndex("categorias_nome_unico").on(sql`lower(${t.nome})`)],
+);
+
+// ---------------------------------------------------------------- aparência
+
+/**
+ * Nome, textos, cores e logo da instituição que usa o sistema (Admin > Aparência). Uma linha
+ * só; sem ela, vale o padrão de `lib/aparencia.ts`.
+ */
+export const aparencia = pgTable(
+  "aparencia",
+  {
+    id: integer("id").primaryKey().default(1),
+    nomeSistema: text("nome_sistema").notNull(),
+    unidade: text("unidade").notNull(),
+    instituicao: text("instituicao").notNull(),
+    instituicaoDescricao: text("instituicao_descricao").notNull(),
+    orgaoSuperior: text("orgao_superior").notNull(),
+    orgaoSuperiorDescricao: text("orgao_superior_descricao").notNull(),
+    corPrincipal: text("cor_principal").notNull(),
+    corRodape: text("cor_rodape").notNull(),
+    corDestaque: text("cor_destaque").notNull(),
+    codigoFonte: text("codigo_fonte").notNull(),
+    // Imagem pequena em base64: fica no banco para entrar no backup e aparecer antes do login.
+    logo: text("logo"),
+    logoTipo: text("logo_tipo"),
+    // Parte do SHA-256 da imagem: muda o endereço quando a logo muda.
+    logoVersao: text("logo_versao"),
+    atualizadoPor: uuid("atualizado_por").references(() => usuarios.id, { onDelete: "set null" }),
+    atualizadoEm: atualizadoEm(),
+  },
+  (t) => [check("aparencia_linha_unica", sql`${t.id} = 1`)],
 );
 
 // ---------------------------------------------------------------- importação

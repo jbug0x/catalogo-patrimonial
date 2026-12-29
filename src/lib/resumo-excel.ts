@@ -1,45 +1,53 @@
 // Excel do Resumo: as mesmas contas da tela, mais as pendências e a lista de bens.
 import ExcelJS from "exceljs";
+import { APARENCIA_PADRAO, tituloDoSistema, type Aparencia } from "./aparencia";
 import { CONSERVACOES, formatarData, rotuloConservacao, rotuloOrigem, rotuloStatus } from "./bens";
+import { corLegivel } from "./cores";
 import { TIPOS_PENDENCIA } from "./pendencias";
 import { AGRUPAMENTOS, type Contagem, type LinhaResumo, type Resumo } from "./resumo";
 
 type Celula = string | number | null;
 type Coluna = { titulo: string; largura: number; texto?: boolean };
 
-const AZUL = "FF004890";
 const CINZA = "FFEEF4FC";
 
-function tabela(aba: ExcelJS.Worksheet, colunas: Coluna[], linhas: Celula[][], total?: Celula[]) {
-  const inicio = aba.rowCount + 1;
-  const cab = aba.addRow(colunas.map((c) => c.titulo));
-  cab.eachCell((c) => {
-    c.font = { bold: true, color: { argb: "FFFFFFFF" } };
-    c.fill = { type: "pattern", pattern: "solid", fgColor: { argb: AZUL } };
-    c.alignment = { vertical: "middle", wrapText: true };
-  });
-  for (const l of linhas) aba.addRow(l);
-  if (total) {
-    aba.addRow(total).eachCell((c) => {
-      c.font = { bold: true };
-      c.fill = { type: "pattern", pattern: "solid", fgColor: { argb: CINZA } };
-    });
-  }
-  colunas.forEach((c, i) => {
-    const col = aba.getColumn(i + 1);
-    col.width = Math.max(col.width ?? 0, c.largura);
-    // Patrimônio e série são sempre texto: o Excel não pode tirar zeros nem arredondar.
-    if (c.texto) for (let r = inicio + 1; r <= aba.rowCount; r++) aba.getCell(r, i + 1).numFmt = "@";
-  });
-  return inicio;
-}
+/** Montagem das tabelas, com o cabeçalho na cor principal da instituição. */
+function criarTabelas(corPrincipal: string) {
+  const corCabecalho = `FF${corLegivel(corPrincipal).slice(1).toUpperCase()}`;
 
-/** Aba com uma só tabela: cabeçalho congelado e com filtro. */
-function abaTabela(livro: ExcelJS.Workbook, nome: string, colunas: Coluna[], linhas: Celula[][], total?: Celula[]) {
-  const aba = livro.addWorksheet(nome, { views: [{ state: "frozen", ySplit: 1 }] });
-  tabela(aba, colunas, linhas, total);
-  // O total fica fora do filtro, para não ser ordenado junto.
-  aba.autoFilter = { from: { row: 1, column: 1 }, to: { row: linhas.length + 1, column: colunas.length } };
+  function tabela(aba: ExcelJS.Worksheet, colunas: Coluna[], linhas: Celula[][], total?: Celula[]) {
+    const inicio = aba.rowCount + 1;
+    const cab = aba.addRow(colunas.map((c) => c.titulo));
+    cab.eachCell((c) => {
+      c.font = { bold: true, color: { argb: "FFFFFFFF" } };
+      c.fill = { type: "pattern", pattern: "solid", fgColor: { argb: corCabecalho } };
+      c.alignment = { vertical: "middle", wrapText: true };
+    });
+    for (const l of linhas) aba.addRow(l);
+    if (total) {
+      aba.addRow(total).eachCell((c) => {
+        c.font = { bold: true };
+        c.fill = { type: "pattern", pattern: "solid", fgColor: { argb: CINZA } };
+      });
+    }
+    colunas.forEach((c, i) => {
+      const col = aba.getColumn(i + 1);
+      col.width = Math.max(col.width ?? 0, c.largura);
+      // Patrimônio e série são sempre texto: o Excel não pode tirar zeros nem arredondar.
+      if (c.texto) for (let r = inicio + 1; r <= aba.rowCount; r++) aba.getCell(r, i + 1).numFmt = "@";
+    });
+    return inicio;
+  }
+
+  /** Aba com uma só tabela: cabeçalho congelado e com filtro. */
+  function abaTabela(livro: ExcelJS.Workbook, nome: string, colunas: Coluna[], linhas: Celula[][], total?: Celula[]) {
+    const aba = livro.addWorksheet(nome, { views: [{ state: "frozen", ySplit: 1 }] });
+    tabela(aba, colunas, linhas, total);
+    // O total fica fora do filtro, para não ser ordenado junto.
+    aba.autoFilter = { from: { row: 1, column: 1 }, to: { row: linhas.length + 1, column: colunas.length } };
+  }
+
+  return { tabela, abaTabela };
 }
 
 const COLUNAS_CONTAGEM: Coluna[] = [
@@ -60,13 +68,20 @@ const valores = (c: Contagem) => [
   c.comPendencia,
 ];
 
-export async function gerarExcelResumo(resumo: Resumo, linhas: LinhaResumo[], filtros: string[], agora = new Date()) {
+export async function gerarExcelResumo(
+  resumo: Resumo,
+  linhas: LinhaResumo[],
+  filtros: string[],
+  aparencia: Pick<Aparencia, "nomeSistema" | "unidade" | "corPrincipal"> = APARENCIA_PADRAO,
+  agora = new Date(),
+) {
+  const { tabela, abaTabela } = criarTabelas(aparencia.corPrincipal);
   const livro = new ExcelJS.Workbook();
   livro.created = agora;
   const porId = new Map(linhas.map((l) => [l.id, l]));
 
   const capa = livro.addWorksheet("Resumo");
-  capa.addRow(["Patrimônio GTI/NUINF: resumo"]).font = { bold: true, size: 14 };
+  capa.addRow([`${tituloDoSistema(aparencia)}: resumo`]).font = { bold: true, size: 14 };
   capa.addRow([`Gerado em ${formatarData(agora)}`]);
   capa.addRow([`Filtros: ${filtros.length ? filtros.join(" · ") : "nenhum (todos os bens)"}`]);
   capa.addRow([]);

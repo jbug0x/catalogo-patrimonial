@@ -3,6 +3,8 @@ import Link from "next/link";
 import { Cartao, classesBotao, cx, Input, Titulo } from "@/components/ui";
 import { db } from "@/db";
 import { bens, categorias } from "@/db/schema";
+import { tituloDoSistema } from "@/lib/aparencia";
+import { lerAparencia } from "@/lib/aparencia-bd";
 import { exigirUsuario } from "@/lib/auth";
 import { rotuloStatus, STATUS } from "@/lib/bens";
 import { painelDePendencias } from "@/lib/pendencias-bd";
@@ -10,6 +12,7 @@ import { podeEditar } from "@/lib/perfis";
 
 export default async function PaginaInicio() {
   const usuario = await exigirUsuario();
+  const aparencia = await lerAparencia();
 
   const [painel, [total], porStatus, porCategoria, [semLocal]] = await Promise.all([
     painelDePendencias(db),
@@ -26,7 +29,7 @@ export default async function PaginaInicio() {
 
   return (
     <>
-      <Titulo descricao="Controle e vistoria de patrimônio · GTI/NUINF">Olá, {usuario.nome.split(" ")[0]}</Titulo>
+      <Titulo descricao={tituloDoSistema(aparencia)}>Olá, {usuario.nome.split(" ")[0]}</Titulo>
 
       <form action="/bens" role="search" className="mb-4 flex gap-2">
         <Input name="q" type="search" placeholder="Patrimônio, série, nome na rede…" aria-label="Buscar bem" autoComplete="off" />
@@ -46,7 +49,7 @@ export default async function PaginaInicio() {
           <p className="text-sm text-slate-700">Nenhum bem cadastrado ainda.</p>
           {usuario.perfil === "administrador" && (
             <Link href="/admin/importar" className="mt-2 inline-block text-sm font-medium text-blue-700 underline">
-              Importar a planilha do GTI/NUINF
+              Importar uma planilha
             </Link>
           )}
         </Cartao>

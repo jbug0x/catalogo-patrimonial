@@ -78,9 +78,9 @@ export function Cartao({ className, ...props }: ComponentProps<"section">) {
 
 export const classesTitulo = "text-2xl font-extrabold text-slate-700 sm:text-[1.75rem] sm:leading-9";
 
-/** Traço rosa curto sob o título, como no site do Procon-ES. */
+/** Traço curto sob o título, na cor de destaque. */
 export function TracoTitulo() {
-  return <span aria-hidden className="mt-1.5 block h-[3px] w-11 rounded-full bg-rosa-500" />;
+  return <span aria-hidden className="mt-1.5 block h-[3px] w-11 rounded-full bg-destaque" />;
 }
 
 export function Titulo({ children, descricao }: { children: ReactNode; descricao?: ReactNode }) {

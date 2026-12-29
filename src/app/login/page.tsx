@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { Cabecalho, NomeDoSistema, Rodape } from "@/components/cabecalho";
 import { BotaoEnviar, FormAcao } from "@/components/form-acao";
 import { Campo, Cartao, Input, Titulo } from "@/components/ui";
+import { enderecoDaLogo, lerAparencia } from "@/lib/aparencia-bd";
 import { obterUsuarioAtual } from "@/lib/auth";
 import { entrar } from "./actions";
 
@@ -10,11 +11,12 @@ export const metadata: Metadata = { title: "Entrar" };
 
 export default async function PaginaLogin() {
   if (await obterUsuarioAtual()) redirect("/");
+  const aparencia = await lerAparencia();
 
   return (
     <div className="flex min-h-dvh flex-col">
-      <Cabecalho>
-        <NomeDoSistema />
+      <Cabecalho textos={aparencia} logo={aparencia.logo && enderecoDaLogo(aparencia.logo)}>
+        <NomeDoSistema textos={aparencia} />
       </Cabecalho>
       <main className="flex flex-1 items-start justify-center px-4 py-10 sm:py-16">
         <Cartao className="w-full max-w-md sm:p-7">
@@ -40,10 +42,10 @@ export default async function PaginaLogin() {
           </Campo>
           <BotaoEnviar className="w-full" textoPendente="Entrando…">Entrar</BotaoEnviar>
         </FormAcao>
-        <p className="mt-4 text-sm text-slate-600">Acesso só para a equipe do Procon-ES. Esqueceu a senha? Peça a um administrador.</p>
+        <p className="mt-4 text-sm text-slate-600">Acesso só para usuários cadastrados. Esqueceu a senha? Peça a um administrador.</p>
         </Cartao>
       </main>
-      <Rodape />
+      <Rodape textos={aparencia} codigoFonte={aparencia.codigoFonte} />
     </div>
   );
 }

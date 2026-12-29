@@ -1,7 +1,7 @@
 // Importa a planilha pela linha de comando (também serve de "seed" do banco).
 // Usa as tabelas e colunas que o sistema reconhece sozinho; para escolher, use a tela Admin > Importar.
-// Uso:  pnpm importar "dados/Patrimonios do GTI NUINF - organizado.xlsx"            (só prévia)
-//       pnpm importar "dados/Patrimonios do GTI NUINF - organizado.xlsx" --confirmar
+// Uso:  pnpm importar "dados/patrimonio.xlsx"            (só prévia)
+//       pnpm importar "dados/patrimonio.xlsx" --confirmar
 import "dotenv/config";
 import { readFileSync } from "node:fs";
 import { basename } from "node:path";
