@@ -32,6 +32,7 @@ Abra uma [issue](https://github.com/jbug0x/catalogo-patrimonial/issues) dizendo 
 - **A importação não corrige nada sozinha.**
 - **Validação e permissão são conferidas no servidor**, e toda alteração fica na auditoria.
 - Textos, nomes no código e commits em português simples.
+- Mudou uma tela? Atualize o artigo dela em `src/lib/ajuda/artigos.ts`.
 - Nas telas, use só as cores de `src/app/globals.css`.
 - Mudou `src/db/schema.ts`? Gere a migração com `pnpm db:gerar` e envie junto. Não altere migração já publicada: há instalações que já passaram por ela.
 - Nunca envie `.env`, senhas, planilhas ou fotos reais. As pastas `dados/` e `arquivos/` já ficam fora do git.

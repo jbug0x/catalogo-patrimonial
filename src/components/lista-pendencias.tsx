@@ -17,15 +17,15 @@ export function ListaPendencias({
   if (!pendencias.length) return <p className="text-sm text-emerald-700">Nenhuma pendência encontrada.</p>;
   const tipos = (Object.keys(TIPOS_PENDENCIA) as TipoPendencia[]).filter((t) => pendencias.some((p) => p.tipo === t));
   return (
-    <div className="divide-y divide-slate-100 rounded-lg border border-slate-200">
+    <div className="border-b border-slate-200">
       {tipos.map((tipo) => {
         const doTipo = pendencias.filter((p) => p.tipo === tipo);
         return (
-          <details key={tipo} className="group px-3 py-2">
+          <details key={tipo} className="group border-t border-slate-200 py-2.5">
             <summary className="flex cursor-pointer list-none items-center gap-2 text-sm select-none">
               <span className="text-slate-400 transition-transform group-open:rotate-90">›</span>
-              <span className="font-semibold text-slate-900">{TIPOS_PENDENCIA[tipo]}</span>
-              <span className="ml-auto rounded-full bg-amber-100 px-2 text-xs font-semibold text-amber-900">{doTipo.length}</span>
+              <span className="font-medium text-slate-900">{TIPOS_PENDENCIA[tipo]}</span>
+              <span className="ml-auto font-medium text-slate-900 tabular-nums">{doTipo.length}</span>
             </summary>
             <ul className="mt-2 space-y-1.5 pb-1 pl-5 text-sm">
               {doTipo.slice(0, limitePorTipo).map((p) => {
@@ -39,7 +39,7 @@ export function ListaPendencias({
                     ) : (
                       p.descricao
                     )}
-                    {p.sugestao && <span className="block text-xs text-blue-800">💡 {p.sugestao}</span>}
+                    {p.sugestao && <span className="block text-xs text-slate-600">{p.sugestao}</span>}
                   </li>
                 );
               })}

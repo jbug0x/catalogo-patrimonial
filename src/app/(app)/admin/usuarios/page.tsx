@@ -29,35 +29,51 @@ export default async function PaginaUsuarios() {
     <>
       <Titulo descricao="Quem pode entrar no sistema. Só o admin cria contas.">Usuários</Titulo>
 
-      <div className="grid gap-4 lg:grid-cols-[1fr_22rem]">
-        <Cartao className="self-start p-0 sm:p-0">
-          <ul className="divide-y divide-slate-100">
-            {lista.map((u) => (
-              <li key={u.id}>
-                <Link
-                  href={`/admin/usuarios/${u.id}`}
-                  className="flex items-center gap-3 px-4 py-3 hover:bg-slate-50"
-                >
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate font-semibold text-slate-900">
-                      {u.nome}
-                      {u.id === admin.id && <span className="text-slate-600"> (você)</span>}
-                    </p>
-                    <p className="truncate text-sm text-slate-600">{u.login}</p>
-                  </div>
-                  <div className="flex shrink-0 gap-1.5">
-                    <Selo cor={u.perfil === "administrador" ? "azul" : "cinza"}>{rotuloPerfil(u.perfil)}</Selo>
-                    {!u.ativo && <Selo cor="vermelho">Inativo</Selo>}
-                  </div>
-                  <span aria-hidden className="text-slate-400">›</span>
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </Cartao>
+      <div className="grid gap-2 lg:grid-cols-[minmax(0,1fr)_17rem] xl:grid-cols-[minmax(0,1fr)_22rem]">
+        <div className="flex min-w-0 flex-col gap-2">
+          <Cartao className="p-0">
+            <h2 className="px-4 pt-4 pb-3 text-sm font-semibold text-slate-900 sm:px-5 sm:pt-5">Contas</h2>
+            <ul className="text-sm">
+              {lista.map((u) => (
+                <li key={u.id} className="border-t border-slate-200">
+                  <Link
+                    href={`/admin/usuarios/${u.id}`}
+                    className="flex items-center gap-3 px-4 py-2.5 hover:bg-slate-50 sm:px-5"
+                  >
+                    <div className="min-w-0 flex-1 sm:flex sm:gap-4">
+                      <p className="truncate font-medium text-slate-900 sm:w-1/2">
+                        {u.nome}
+                        {u.id === admin.id && <span className="text-slate-600"> (você)</span>}
+                      </p>
+                      <p className="truncate text-slate-600">{u.login}</p>
+                    </div>
+                    <div className="flex shrink-0 gap-1.5">
+                      <Selo cor={u.perfil === "administrador" ? "azul" : "cinza"}>{rotuloPerfil(u.perfil)}</Selo>
+                      {!u.ativo && <Selo cor="vermelho">Inativo</Selo>}
+                    </div>
+                    <span aria-hidden className="text-slate-400">›</span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </Cartao>
+
+          <Cartao className="flex flex-1 flex-col">
+            <h2 className="mb-3 text-sm font-semibold text-slate-900">O que cada perfil faz</h2>
+            <dl className="flex flex-1 flex-col text-sm">
+              {PERFIS.map((p) => (
+                <div key={p.valor} className="flex flex-1 items-center gap-4 border-t border-slate-200 py-2.5">
+                  <dt className="w-28 shrink-0 font-medium text-slate-900">{p.rotulo}</dt>
+                  <dd className="flex-1 text-slate-600 first-letter:uppercase">{p.descricao}</dd>
+                  <dd className="shrink-0 text-slate-900 tabular-nums">{lista.filter((u) => u.ativo && u.perfil === p.valor).length}</dd>
+                </div>
+              ))}
+            </dl>
+          </Cartao>
+        </div>
 
         <Cartao>
-          <h2 className="mb-3 font-bold text-slate-900">Novo usuário</h2>
+          <h2 className="mb-3 text-sm font-semibold text-slate-900">Novo usuário</h2>
           <FormAcao action={criarUsuario} limparAoConcluir className="space-y-4">
             <Campo rotulo="Nome" htmlFor="nome">
               <Input id="nome" name="nome" autoComplete="off" required />
@@ -81,7 +97,7 @@ export default async function PaginaUsuarios() {
               <Select id="perfil" name="perfil" defaultValue="tecnico">
                 {PERFIS.map((p) => (
                   <option key={p.valor} value={p.valor}>
-                    {p.rotulo}: {p.descricao}
+                    {p.rotulo}
                   </option>
                 ))}
               </Select>

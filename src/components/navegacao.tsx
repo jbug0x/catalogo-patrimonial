@@ -44,16 +44,12 @@ function Icone({ d, className }: { d: string; className: string }) {
   );
 }
 
-/** Menu das telas maiores: em linha no tablet, na lateral no computador. */
+/** Menu das telas maiores: na linha do topo no computador, na de baixo no tablet. */
 export function NavPrincipal({ itens }: { itens: ItemNav[] }) {
   const pathname = usePathname();
   const reabrir = useReabrirLista();
   return (
-    <nav
-      aria-label="Navegação principal"
-      className="hidden shrink-0 border-slate-200 bg-white px-6 py-2 sm:block sm:border-b lg:w-60 lg:border-r lg:border-b-0 lg:px-4 lg:py-6"
-    >
-      <div className="flex gap-1 lg:sticky lg:top-20 lg:flex-col">
+    <nav aria-label="Navegação principal" className="order-last -mx-2 hidden w-full gap-0.5 pb-2 sm:flex lg:order-none lg:mx-0 lg:w-auto lg:pb-0">
       {itens.map((item) => (
         <Link
           key={item.href}
@@ -61,17 +57,13 @@ export function NavPrincipal({ itens }: { itens: ItemNav[] }) {
           onNavigate={(e) => reabrir(e, item.href)}
           aria-current={ativo(pathname, item.href) ? "page" : undefined}
           className={cx(
-            "flex items-center gap-3 rounded-[10px] px-3 py-2 text-sm font-semibold lg:px-4 lg:py-2.5 lg:text-base",
-            ativo(pathname, item.href)
-              ? "bg-blue-700 text-white"
-              : "text-slate-800 hover:bg-blue-50",
+            "rounded-lg px-3 py-1.5 text-sm font-medium whitespace-nowrap",
+            ativo(pathname, item.href) ? "bg-slate-100 text-slate-900" : "text-slate-600 hover:text-slate-900",
           )}
         >
-          <Icone d={item.icone} className="size-5 shrink-0" />
           {item.rotulo}
         </Link>
       ))}
-      </div>
     </nav>
   );
 }
@@ -82,7 +74,7 @@ export function NavRodape({ itens }: { itens: ItemNav[] }) {
   const reabrir = useReabrirLista();
   return (
     <nav
-      className="fixed inset-x-0 bottom-0 z-10 border-t border-slate-200 bg-white pb-[env(safe-area-inset-bottom)] sm:hidden"
+      className="fixed inset-x-0 bottom-0 z-10 border-t border-slate-200 bg-superficie pb-[env(safe-area-inset-bottom)] sm:hidden"
       aria-label="Navegação principal"
     >
       <ul className="flex">

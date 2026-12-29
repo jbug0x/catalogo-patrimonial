@@ -3,10 +3,9 @@ import type { ReactNode } from "react";
 import { Cartao, cx } from "@/components/ui";
 
 // Gráficos de barra em HTML puro: sem JavaScript, leves no celular e cada barra é um link.
-const AZUL = "bg-blue-600";
-const DOURADO = "bg-amber-400";
-const NEUTRO = "bg-slate-300";
-export const CORES_MONITOR = { com: AZUL, sem: DOURADO, naoInformado: NEUTRO };
+const DESTAQUE = "bg-blue-700";
+const NEUTRO = "bg-slate-400";
+export const CORES_MONITOR = { com: DESTAQUE, sem: "bg-slate-600", naoInformado: "bg-slate-300" };
 
 const num = (n: number) => n.toLocaleString("pt-BR");
 export const porcento = (n: number, total: number) =>
@@ -24,12 +23,20 @@ export type Barra = {
   partes?: { cor: string; valor: number }[];
 };
 
+const tituloDoQuadro = "text-sm font-semibold text-slate-900";
+
+/** Altura aproximada em pixels, para repartir os quadros entre as colunas. */
+export const alturaDoGrafico = (barras: number, extra = 0) => 72 + Math.max(1, barras) * 33 + extra;
+
+/** Estica com a coluna; as barras dividem a altura entre si. */
 export function CartaoGrafico({ titulo, nota, children }: { titulo: string; nota?: ReactNode; children: ReactNode }) {
   return (
-    <Cartao>
-      <h2 className="font-bold text-slate-900">{titulo}</h2>
-      {nota && <div className="mt-0.5 text-xs text-slate-600">{nota}</div>}
-      <div className="mt-3">{children}</div>
+    <Cartao className="flex flex-auto flex-col p-4 sm:p-5">
+      <div className="mb-3 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+        <h2 className={tituloDoQuadro}>{titulo}</h2>
+        {nota && <div className="text-xs text-slate-600">{nota}</div>}
+      </div>
+      {children}
     </Cartao>
   );
 }
@@ -39,9 +46,9 @@ export function ForaDoGrafico({ n, texto, href }: { n: number; texto: string; hr
   if (!n) return null;
   const conteudo = `+ ${num(n)} ${texto}`;
   return (
-    <p className="mt-2 border-t border-slate-100 pt-2 text-sm text-amber-800">
+    <p className="border-t border-slate-200 pt-2.5 text-sm text-slate-600">
       {href ? (
-        <Link href={href} className="underline underline-offset-2">
+        <Link href={href} className="text-blue-700 hover:underline">
           {conteudo}
         </Link>
       ) : (
@@ -55,28 +62,23 @@ export function Barras({ barras, rotulosLongos = false }: { barras: Barra[]; rot
   const maior = Math.max(1, ...barras.map((b) => b.valor));
   if (!barras.length) return <p className="text-sm text-slate-600">Nenhum preenchido ainda.</p>;
   return (
-    <ul>
+    <ul className="flex flex-1 flex-col text-sm">
       {barras.map((b) => {
-        const partes = (b.partes ?? [{ cor: b.neutra ? NEUTRO : AZUL, valor: b.valor }]).filter((p) => p.valor > 0);
+        const partes = (b.partes ?? [{ cor: b.neutra ? NEUTRO : DESTAQUE, valor: b.valor }]).filter((p) => p.valor > 0);
         const conteudo = (
           <>
-            <span className={cx("shrink-0 py-0.5 text-right leading-tight break-words text-slate-700", rotulosLongos ? "w-40 sm:w-52" : "w-32 sm:w-36")}>{b.rotulo}</span>
-            <span className="flex min-w-0 flex-1 items-center gap-2 self-stretch border-l border-slate-300 py-1.5">
-              {/* 3rem ficam reservados para o número na ponta. */}
-              <span className="flex h-4 gap-0.5" style={{ width: `calc((100% - 3rem) * ${b.valor / maior})` }}>
+            <span className={cx("shrink-0 leading-tight break-words", rotulosLongos ? "w-40 sm:w-64" : "w-28 sm:w-40")}>{b.rotulo}</span>
+            <span className="flex h-1.5 min-w-0 flex-1 bg-slate-100">
+              <span className="flex h-full gap-0.5" style={{ width: `${(b.valor / maior) * 100}%` }}>
                 {partes.map((p, i) => (
-                  <span
-                    key={i}
-                    className={cx("h-full min-w-0.5", p.cor, i === partes.length - 1 && "rounded-r")}
-                    style={{ flex: `${p.valor} 1 0` }}
-                  />
+                  <span key={i} className={cx("h-full min-w-0.5", p.cor)} style={{ flex: `${p.valor} 1 0` }} />
                 ))}
               </span>
-              <span className="text-slate-900 tabular-nums">{num(b.valor)}</span>
             </span>
+            <span className="w-11 shrink-0 text-right font-medium text-slate-900 tabular-nums">{num(b.valor)}</span>
             <span
               aria-hidden
-              className="pointer-events-none absolute bottom-full left-32 z-[5] hidden w-max max-w-60 rounded-lg bg-slate-900 px-2.5 py-1.5 text-xs text-white shadow-lg group-hover:block group-focus-visible:block"
+              className="pointer-events-none absolute bottom-full left-28 z-[5] hidden w-max max-w-60 rounded-lg bg-slate-900 px-2.5 py-1.5 text-xs text-slate-50 group-hover:block group-focus-visible:block"
             >
               <span className="font-medium">{b.rotulo}</span>
               <br />
@@ -84,12 +86,12 @@ export function Barras({ barras, rotulosLongos = false }: { barras: Barra[]; rot
             </span>
           </>
         );
-        const classes = "group relative flex items-center gap-2 rounded text-sm hover:bg-slate-50";
+        const classes = "group relative flex flex-1 items-center gap-3 py-1.5";
         const nome = `${b.rotulo}: ${b.detalhe}`;
         return (
-          <li key={b.chave}>
+          <li key={b.chave} className="flex max-h-16 min-h-[33px] flex-auto border-t border-slate-200">
             {b.href ? (
-              <Link href={b.href} aria-label={nome} className={classes}>
+              <Link href={b.href} aria-label={nome} className={cx(classes, "hover:bg-slate-50 hover:text-slate-900")}>
                 {conteudo}
               </Link>
             ) : (
@@ -107,7 +109,7 @@ export function Legenda({ itens }: { itens: { cor: string; rotulo: string }[] })
     <ul className="flex flex-wrap gap-x-4 gap-y-1">
       {itens.map((i) => (
         <li key={i.rotulo} className="flex items-center gap-1.5">
-          <span className={cx("size-2.5 rounded-sm", i.cor)} />
+          <span className={cx("size-2 rounded-[1px]", i.cor)} />
           {i.rotulo}
         </li>
       ))}
@@ -118,14 +120,16 @@ export function Legenda({ itens }: { itens: { cor: string; rotulo: string }[] })
 export function Numero({ rotulo, valor, detalhe, href }: { rotulo: string; valor: number; detalhe?: string; href?: string }) {
   const conteudo = (
     <>
-      <p className="text-sm text-slate-600">{rotulo}</p>
-      <p className="font-display text-3xl font-black text-slate-700 sm:text-4xl">{num(valor)}</p>
-      {detalhe && <p className="text-xs text-slate-600">{detalhe}</p>}
+      <p className="text-sm font-semibold text-slate-900">{rotulo}</p>
+      <p className="mt-2 flex flex-wrap items-baseline gap-x-2 text-4xl leading-none font-light tracking-[-0.05em] text-slate-900 sm:text-5xl">
+        {num(valor)}
+        {detalhe && <span className="text-xs font-normal tracking-normal text-slate-600">{detalhe}</span>}
+      </p>
     </>
   );
-  const classes = "block rounded-xl bg-white p-3 shadow-cartao sm:p-4";
+  const classes = "block rounded-xl border border-slate-200 bg-superficie p-4 sm:p-5";
   return href ? (
-    <Link href={href} className={cx(classes, "hover:ring-2 hover:ring-blue-200")}>
+    <Link href={href} className={cx(classes, "hover:border-slate-400")}>
       {conteudo}
     </Link>
   ) : (
@@ -145,27 +149,28 @@ export function Tabela({
   linhas: { chave: string; nome: string; href?: string; valores: number[] }[];
   total: number[];
 }) {
-  const fixa = "sticky left-0 px-3 py-2 text-left";
+  const fixa = "sticky left-0 bg-superficie py-2 pr-3 pl-4 text-left sm:pl-5";
+  const numero = "px-3 py-2 text-right tabular-nums last:pr-4 sm:last:pr-5";
   return (
-    <Cartao>
-      <h2 className="px-3 pb-2 font-bold text-slate-900">{titulo}</h2>
+    <Cartao className="p-0">
+      <h2 className={cx(tituloDoQuadro, "px-4 pt-4 pb-1 sm:px-5")}>{titulo}</h2>
       <div className="overflow-x-auto" tabIndex={0} role="region" aria-label={titulo}>
         <table className="w-full text-sm">
           <thead>
-            <tr className="border-y border-slate-200 bg-slate-50 text-xs text-slate-600">
+            <tr className="border-b border-slate-200 text-xs text-slate-600">
               {colunas.map((c, i) => (
-                <th key={c} scope="col" className={cx("align-bottom font-medium", i === 0 ? cx(fixa, "bg-slate-50") : "px-3 py-2 text-right")}>
+                <th key={c} scope="col" className={cx("align-bottom font-normal", i === 0 ? fixa : numero)}>
                   {c}
                 </th>
               ))}
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-100">
+          <tbody className="divide-y divide-slate-200">
             {linhas.map((l) => (
               <tr key={l.chave}>
-                <th scope="row" className={cx(fixa, "min-w-32 bg-white font-normal text-slate-800")}>
+                <th scope="row" className={cx(fixa, "min-w-32 font-medium text-slate-900")}>
                   {l.href ? (
-                    <Link href={l.href} className="text-blue-700 underline-offset-2 hover:underline">
+                    <Link href={l.href} className="hover:underline">
                       {l.nome}
                     </Link>
                   ) : (
@@ -173,8 +178,8 @@ export function Tabela({
                   )}
                 </th>
                 {l.valores.map((v, i) => (
-                  <td key={i} className={cx("px-3 py-2 text-right tabular-nums", v ? "text-slate-900" : "text-slate-400")}>
-                    {num(v)}
+                  <td key={i} className={cx(numero, !v && "text-slate-500")}>
+                    {v ? num(v) : "–"}
                   </td>
                 ))}
               </tr>
@@ -182,11 +187,11 @@ export function Tabela({
           </tbody>
           <tfoot>
             <tr className="border-t border-slate-300 font-semibold text-slate-900">
-              <th scope="row" className={cx(fixa, "bg-white")}>
+              <th scope="row" className={fixa}>
                 Total
               </th>
               {total.map((v, i) => (
-                <td key={i} className="px-3 py-2 text-right tabular-nums">
+                <td key={i} className={numero}>
                   {num(v)}
                 </td>
               ))}

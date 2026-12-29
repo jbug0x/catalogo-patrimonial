@@ -1,35 +1,22 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import type { ReactNode } from "react";
 import { z } from "zod";
-import { Cartao, classesBotao, classesTitulo, cx, Selo } from "@/components/ui";
+import { Cartao, classesBotao, cx, Selo } from "@/components/ui";
 import { exigirUsuario } from "@/lib/auth";
-import { formatarData, rotuloConservacao, rotuloStatus } from "@/lib/bens";
+import { rotuloConservacao, rotuloStatus } from "@/lib/bens";
+import { distribuir } from "@/lib/colunas";
 import { obterBem } from "@/lib/consultas-bens";
 import { db } from "@/db";
 import { TIPOS_PENDENCIA } from "@/lib/pendencias";
 import { painelDePendencias } from "@/lib/pendencias-bd";
 import { ehAdministrador, podeEditar } from "@/lib/perfis";
 import { comVoltar, lerVoltar, nomeDoVoltar } from "@/lib/voltar";
+import { Dados, type Dado } from "./dados";
+import { alturaDoHistorico, Historico, itensDoHistorico, quantosCabem } from "./historico";
 
 export const metadata: Metadata = { title: "Bem" };
-
-type Mudancas = Record<string, unknown> | null;
-
-const texto = (v: unknown) => (v === null || v === undefined || v === "" ? "(vazio)" : Array.isArray(v) ? v.join(", ") || "(vazio)" : String(v));
-
-function descreverEvento(acao: string, antes: Mudancas, depois: Mudancas): string[] {
-  switch (acao) {
-    case "criar":
-      return ["Cadastrado"];
-    case "mover":
-      return ["Movimentado"];
-    case "editar":
-      return Object.keys(depois ?? {}).map((campo) => `${campo}: ${texto(antes?.[campo])} → ${texto(depois?.[campo])}`);
-    default:
-      return [acao];
-  }
-}
 
 const AVISOS: Record<string, string> = {
   criado: "Bem cadastrado.",
@@ -54,16 +41,181 @@ export default async function PaginaBem({ params, searchParams }: PageProps<"/be
   const editor = podeEditar(usuario.perfil);
   const aviso = typeof salvo === "string" ? AVISOS[salvo] : undefined;
 
-  const dados: [string, string | null][] = [
-    ["Categoria", bem.categoria],
-    ["Marca", bem.marca],
-    ["Modelo", bem.modelo],
-    ["Nº de série", bem.numSerie],
-    ["Local", bem.local],
-    ["Setor", bem.setor],
-    ["Origem", bem.origem],
-    ["Conservação", rotuloConservacao(bem.conservacao)],
+  const titulo = principal?.numero ?? bem.computador?.nomeRede ?? bem.descricao;
+  const subtitulo = [bem.computador?.nomeRede, bem.descricao].filter((x) => x && x !== titulo).join(" · ");
+
+  const naLista = (filtro: "setor" | "local", valor: string | null, nome: string | null) =>
+    valor && (
+      <Link href={`/bens?${filtro}=${valor}`} className="text-blue-700 hover:underline" title={`Ver os bens deste ${filtro}`}>
+        {nome}
+      </Link>
+    );
+  const dados: Dado[] = [
+    { rotulo: "Setor", valor: naLista("setor", bem.setorId, bem.setor) },
+    { rotulo: "Local", valor: naLista("local", bem.localId, bem.local) },
+    { rotulo: "Categoria", valor: bem.categoria },
+    { rotulo: "Conservação", valor: rotuloConservacao(bem.conservacao) },
+    { rotulo: "Marca", valor: bem.marca },
+    { rotulo: "Modelo", valor: bem.modelo },
+    { rotulo: "Nº de série", valor: bem.numSerie },
+    { rotulo: "Origem", valor: bem.origem },
   ];
+  if (secundarios.length) {
+    dados.push({
+      rotulo: "Outros números",
+      largo: true,
+      valor: (
+        <span className="flex flex-wrap justify-end gap-1.5">
+          {secundarios.map((n) => (
+            <span key={n.numero} className="rounded bg-slate-100 px-1.5 py-0.5 text-xs" title={n.ok ? (n.formato ?? undefined) : "Fora do padrão"}>
+              {n.numero}
+            </span>
+          ))}
+        </span>
+      ),
+    });
+  }
+  if (bem.usadoPor.length) {
+    dados.push({
+      rotulo: "Monitor de",
+      largo: true,
+      valor: bem.usadoPor.map((p, i) => (
+        <span key={p.id}>
+          {i > 0 && ", "}
+          <Link href={comVoltar(`/bens/${p.id}`, voltar)} className="text-blue-700 underline">
+            {p.nomeRede ?? "computador"}
+          </Link>
+        </span>
+      )),
+    });
+  }
+  if (bem.observacao) dados.push({ rotulo: "Observação", largo: true, valor: bem.observacao });
+
+  const historico = itensDoHistorico(bem);
+  const alturaDados = 60 + (4 + dados.length - 8) * 42;
+  // Alturas aproximadas, em pixels: só servem para equilibrar as duas colunas.
+  const { esquerda, direita } = distribuir(
+    [
+      ...(bem.computador
+        ? [
+            {
+              altura: 230 + bem.computador.monitores.length * 24,
+              quadro: (
+                <Quadro key="pc" titulo="Computador">
+                  <Dados
+                    colunas={false}
+                    dados={[
+                      { rotulo: "Nome na rede", valor: bem.computador.nomeRede },
+                      { rotulo: "Guichê", valor: bem.computador.guiche },
+                      { rotulo: "Licença", valor: bem.computador.licenca },
+                      {
+                        rotulo: "Monitor secundário",
+                        valor: (
+                          <div className="space-y-1">
+                            {bem.computador.monitores.length === 0 && (
+                              <p className="text-slate-900">
+                                {bem.computador.temMonitor === null
+                                  ? "Não informado"
+                                  : !bem.computador.temMonitor
+                                    ? "Não tem"
+                                    : bem.computador.monitorMesmoPatrimonio
+                                      ? "Tem, com o mesmo patrimônio do computador"
+                                      : bem.computador.monitorSemPatrimonio
+                                        ? "Tem, sem patrimônio"
+                                        : "Tem, mas não cadastrado"}
+                              </p>
+                            )}
+                            {bem.computador.monitores.map((m) =>
+                              m.monitorId ? (
+                                <Link key={m.id} href={comVoltar(`/bens/${m.monitorId}`, voltar)} className="block text-blue-700 underline">
+                                  {m.numero ?? m.codigo} · {m.descricao}
+                                </Link>
+                              ) : (
+                                <p key={m.id} className="text-amber-800">
+                                  Sem vínculo · informado: <span className="font-mono">{m.valorOriginal || "(vazio)"}</span>
+                                  {editor && (
+                                    <Link href={comVoltar(`/bens/novo?monitorDe=${bem.id}&vinculo=${m.id}`, voltar)} className="ml-2 text-blue-700 underline">
+                                      Cadastrar este monitor
+                                    </Link>
+                                  )}
+                                </p>
+                              ),
+                            )}
+                            {editor && bem.computador.temMonitor !== false && !bem.computador.monitorMesmoPatrimonio && !bem.computador.monitores.some((m) => !m.monitorId) && (
+                              <Link href={comVoltar(`/bens/novo?monitorDe=${bem.id}`, voltar)} className="block text-blue-700 underline">
+                                + Cadastrar monitor deste computador
+                              </Link>
+                            )}
+                          </div>
+                        ),
+                      },
+                    ]}
+                  />
+                </Quadro>
+              ),
+            },
+          ]
+        : []),
+      ...(bem.fotos.length
+        ? [
+            {
+              altura: 20 + Math.ceil(bem.fotos.length / 2) * 200,
+              quadro: (
+                <Cartao key="fotos" className="p-2 sm:p-2">
+                  <ul className="grid grid-cols-2 gap-2">
+                    {bem.fotos.map((f) => (
+                      // Número ímpar: a primeira ocupa a linha toda.
+                      <li key={f.chave} className="h-48 first:nth-last-[odd]:col-span-2">
+                        <a href={`/${f.chave}`} target="_blank" rel="noreferrer" className="block size-full overflow-hidden rounded-lg bg-slate-100">
+                          {/* eslint-disable-next-line @next/next/no-img-element -- foto protegida por login */}
+                          <img src={`/${bem.fotos.length % 2 && f === bem.fotos[0] ? f.chave : f.chaveMiniatura}`} alt="Foto do bem" className="size-full object-cover" loading="lazy" />
+                        </a>
+                      </li>
+                    ))}
+                  </ul>
+                </Cartao>
+              ),
+            },
+          ]
+        : []),
+      ...(bem.origemPlanilha
+        ? [
+            {
+              altura: 130 + bem.origemPlanilha.observacoes.length * 22,
+              quadro: (
+                <Quadro key="planilha" titulo="Origem na planilha">
+                    <p className="mt-1 text-sm text-slate-700">
+                      Aba <b>{bem.origemPlanilha.aba}</b>, linha {bem.origemPlanilha.linha}.
+                    </p>
+                    {bem.origemPlanilha.observacoes.length > 0 && (
+                      <ul className="mt-2 list-disc space-y-0.5 pl-5 text-sm text-amber-800">
+                        {bem.origemPlanilha.observacoes.map((o) => (
+                          <li key={o}>{o}</li>
+                        ))}
+                      </ul>
+                    )}
+                    <details className="mt-2 text-sm">
+                      <summary className="cursor-pointer text-blue-700">Ver valores originais</summary>
+                      <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
+                        {Object.entries(bem.origemPlanilha.dados as Record<string, string>).map(([k, v]) => (
+                          <div key={k} className="contents">
+                            <dt className="text-slate-600">{k}</dt>
+                            <dd className="font-mono break-all text-slate-900">{v || "—"}</dd>
+                          </div>
+                        ))}
+                      </dl>
+                    </details>
+                </Quadro>
+              ),
+            },
+          ]
+        : []),
+    ],
+    alturaDados,
+    alturaDoHistorico(historico),
+  );
+  const soma = (l: { altura: number }[]) => l.reduce((t, x) => t + x.altura, 0);
+  const visiveis = quantosCabem(historico, alturaDados + soma(esquerda) - soma(direita));
 
   return (
     <>
@@ -82,69 +234,59 @@ export default async function PaginaBem({ params, searchParams }: PageProps<"/be
         </div>
       )}
 
-      <header className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-start">
+      <header className="mb-5 flex flex-col gap-4 sm:flex-row sm:items-end">
         <div className="min-w-0 flex-1">
-          <p className="text-sm font-medium text-slate-600">
+          <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-slate-600">
             {principal ? "Patrimônio" : bem.semPatrimonio ? "Sem patrimônio" : "Patrimônio não informado"} · {bem.codigo}
-          </p>
-          <h1 className={cx(classesTitulo, "break-all")}>
-            {principal?.numero ?? bem.computador?.nomeRede ?? bem.descricao}
-          </h1>
-          <p className="mt-1 text-slate-700">
-            {bem.computador?.nomeRede && principal ? `${bem.computador.nomeRede} · ` : ""}
-            {bem.descricao}
-          </p>
-          <div className="mt-2 flex flex-wrap gap-1.5">
             <Selo cor={status.cor}>{status.rotulo}</Selo>
             {principal && !principal.ok && <Selo cor="vermelho">Fora do padrão</Selo>}
-          </div>
+          </p>
+          <h1 className="mt-1 text-4xl leading-tight font-light tracking-[-0.045em] break-words text-slate-900 sm:text-5xl">{titulo}</h1>
+          {subtitulo && <p className="mt-1.5 text-slate-800">{subtitulo}</p>}
         </div>
         {editor && (
           <div className="flex gap-2">
-            <Link href={comVoltar(`/bens/${bem.id}/mover`, voltar)} className={classesBotao("secundario", true)}>
-              Mover
-            </Link>
-            <Link href={comVoltar(`/bens/${bem.id}/editar`, voltar)} className={classesBotao("secundario", true)}>
-              Editar
-            </Link>
             {ehAdministrador(usuario.perfil) && (
-              <Link href={comVoltar(`/bens/${bem.id}/excluir`, voltar)} className={classesBotao("perigo", true)}>
+              <Link href={comVoltar(`/bens/${bem.id}/excluir`, voltar)} className={classesBotao("perigo")}>
                 Excluir
               </Link>
             )}
+            <Link href={comVoltar(`/bens/${bem.id}/mover`, voltar)} className={classesBotao("secundario")}>
+              Mover
+            </Link>
+            <Link href={comVoltar(`/bens/${bem.id}/editar`, voltar)} className={classesBotao("primario")}>
+              Editar
+            </Link>
           </div>
         )}
       </header>
 
       {pendencias.length > 0 && (
-        <section className="mb-4 rounded-xl border border-amber-300 bg-amber-50 p-4" aria-labelledby="titulo-pendencias">
-          <h2 id="titulo-pendencias" className="font-bold text-amber-950">
-            {pendencias.length === 1 ? "1 pendência" : `${pendencias.length} pendências`}
-          </h2>
-          <ul className="mt-2 space-y-2 text-sm text-amber-950">
+        <section className="mb-2 rounded-xl border border-amber-300 bg-amber-50 px-4 text-sm text-amber-950 sm:px-5" aria-label="Pendências">
+          <ul className="divide-y divide-amber-200">
             {pendencias.map((p) => {
               const outros = p.bemIds.filter((x) => x !== id);
               const mover = p.tipo === "sem_setor" || p.tipo === "sem_localizacao";
               return (
-                <li key={p.chave}>
-                  <p>
-                    <b className="font-medium">{TIPOS_PENDENCIA[p.tipo]}</b>
-                    {editor && (
-                      <Link href={comVoltar(`/bens/${id}/${mover ? "mover" : "editar"}`, voltar)} className="ml-2 text-blue-800 underline">
-                        {mover ? "Informar" : "Corrigir"}
-                      </Link>
+                <li key={p.chave} className="flex items-center gap-4 py-2.5">
+                  <div className="min-w-0 flex-1">
+                    <p className="font-semibold">{TIPOS_PENDENCIA[p.tipo]}</p>
+                    {(outros.length > 0 || p.numero) && <p className="break-words text-amber-900">{p.descricao}</p>}
+                    {p.sugestao && <p className="text-xs">Sugestão: {p.sugestao}</p>}
+                    {outros.length > 0 && (
+                      <p className="flex flex-wrap gap-x-3">
+                        {outros.map((o) => (
+                          <Link key={o} href={comVoltar(`/bens/${o}`, voltar)} className="underline">
+                            {painel.bens.get(o)?.codigo} · {painel.bens.get(o)?.rotulo}
+                          </Link>
+                        ))}
+                      </p>
                     )}
-                  </p>
-                  {(outros.length > 0 || p.numero) && <p className="text-amber-900">{p.descricao}</p>}
-                  {p.sugestao && <p className="text-xs text-blue-900">💡 {p.sugestao}</p>}
-                  {outros.length > 0 && (
-                    <p className="flex flex-wrap gap-x-3">
-                      {outros.map((o) => (
-                        <Link key={o} href={comVoltar(`/bens/${o}`, voltar)} className="text-blue-800 underline">
-                          {painel.bens.get(o)?.codigo} · {painel.bens.get(o)?.rotulo}
-                        </Link>
-                      ))}
-                    </p>
+                  </div>
+                  {editor && (
+                    <Link href={comVoltar(`/bens/${id}/${mover ? "mover" : "editar"}`, voltar)} className={cx(classesBotao("secundario", true), "shrink-0")}>
+                      {mover ? "Informar" : "Corrigir"}
+                    </Link>
                   )}
                 </li>
               );
@@ -153,209 +295,29 @@ export default async function PaginaBem({ params, searchParams }: PageProps<"/be
         </section>
       )}
 
-      <div className="grid gap-4 lg:grid-cols-[1fr_22rem]">
-        <div className="space-y-4">
-          {bem.fotos.length > 0 && (
-            <Cartao className="p-2 sm:p-2">
-              <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-                {bem.fotos.map((f) => (
-                  <li key={f.chave}>
-                    <a href={`/${f.chave}`} target="_blank" rel="noreferrer" className="block aspect-square overflow-hidden rounded-lg bg-slate-100">
-                      {/* eslint-disable-next-line @next/next/no-img-element -- foto protegida por login */}
-                      <img src={`/${f.chaveMiniatura}`} alt="Foto do bem" className="size-full object-cover" loading="lazy" />
-                    </a>
-                  </li>
-                ))}
-              </ul>
-            </Cartao>
-          )}
-
-          <Cartao>
-            <dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-sm">
-              {dados.map(([rotulo, valor]) => (
-                <div key={rotulo}>
-                  <dt className="text-slate-600">{rotulo}</dt>
-                  <dd className="mt-0.5 break-words text-slate-900">{valor || "—"}</dd>
-                </div>
-              ))}
-              {secundarios.length > 0 && (
-                <div className="col-span-2">
-                  <dt className="text-slate-600">Outros números (antigos/secundários)</dt>
-                  <dd className="mt-0.5 flex flex-wrap gap-1.5">
-                    {secundarios.map((n) => (
-                      <span key={n.numero} className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-xs text-slate-800" title={n.ok ? (n.formato ?? undefined) : "Fora do padrão"}>
-                        {n.numero}
-                      </span>
-                    ))}
-                  </dd>
-                </div>
-              )}
-              <div className="col-span-2">
-                <dt className="text-slate-600">Observação</dt>
-                <dd className="mt-0.5 whitespace-pre-wrap text-slate-900">{bem.observacao || "—"}</dd>
-              </div>
-            </dl>
-          </Cartao>
-
-          {bem.computador && (
-            <Cartao>
-              <h2 className="mb-3 font-bold text-slate-900">Computador</h2>
-              <dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-sm">
-                <div>
-                  <dt className="text-slate-600">Nome na rede</dt>
-                  <dd className="mt-0.5 font-mono text-slate-900">{bem.computador.nomeRede || "—"}</dd>
-                </div>
-                <div>
-                  <dt className="text-slate-600">Guichê</dt>
-                  <dd className="mt-0.5 text-slate-900">{bem.computador.guiche || "—"}</dd>
-                </div>
-                <div className="col-span-2">
-                  <dt className="text-slate-600">Licença</dt>
-                  <dd className="mt-0.5 break-all text-slate-900">{bem.computador.licenca || "—"}</dd>
-                </div>
-                <div className="col-span-2">
-                  <dt className="text-slate-600">Monitor secundário</dt>
-                  <dd className="mt-1 space-y-1">
-                    {bem.computador.monitores.length === 0 && (
-                      <p className="text-slate-900">
-                        {bem.computador.temMonitor === null
-                          ? "Não informado"
-                          : !bem.computador.temMonitor
-                            ? "Não tem"
-                            : bem.computador.monitorMesmoPatrimonio
-                              ? "Tem, com o mesmo patrimônio do computador"
-                              : bem.computador.monitorSemPatrimonio
-                                ? "Tem, sem patrimônio"
-                                : "Tem, mas não cadastrado"}
-                      </p>
-                    )}
-                    {bem.computador.monitores.map((m) =>
-                      m.monitorId ? (
-                        <Link key={m.id} href={comVoltar(`/bens/${m.monitorId}`, voltar)} className="block text-blue-700 underline">
-                          {m.numero ?? m.codigo} · {m.descricao}
-                        </Link>
-                      ) : (
-                        <p key={m.id} className="text-amber-800">
-                          Sem vínculo · informado: <span className="font-mono">{m.valorOriginal || "(vazio)"}</span>
-                          {editor && (
-                            <Link href={comVoltar(`/bens/novo?monitorDe=${bem.id}&vinculo=${m.id}`, voltar)} className="ml-2 text-blue-700 underline">
-                              Cadastrar este monitor
-                            </Link>
-                          )}
-                        </p>
-                      ),
-                    )}
-                    {editor && bem.computador.temMonitor !== false && !bem.computador.monitorMesmoPatrimonio && !bem.computador.monitores.some((m) => !m.monitorId) && (
-                      <Link href={comVoltar(`/bens/novo?monitorDe=${bem.id}`, voltar)} className="block text-blue-700 underline">
-                        + Cadastrar monitor deste computador
-                      </Link>
-                    )}
-                  </dd>
-                </div>
-              </dl>
-            </Cartao>
-          )}
-
-          {bem.usadoPor.length > 0 && (
-            <Cartao>
-              <p className="text-sm text-slate-700">
-                Monitor de:{" "}
-                {bem.usadoPor.map((p, i) => (
-                  <span key={p.id}>
-                    {i > 0 && ", "}
-                    <Link href={comVoltar(`/bens/${p.id}`, voltar)} className="text-blue-700 underline">
-                      {p.nomeRede ?? "computador"}
-                    </Link>
-                  </span>
-                ))}
-              </p>
-            </Cartao>
-          )}
-
-          {bem.origemPlanilha && (
-            <Cartao>
-              <h2 className="font-bold text-slate-900">Origem na planilha</h2>
-              <p className="mt-1 text-sm text-slate-700">
-                Aba <b>{bem.origemPlanilha.aba}</b>, linha {bem.origemPlanilha.linha}.
-              </p>
-              {bem.origemPlanilha.observacoes.length > 0 && (
-                <ul className="mt-2 list-disc space-y-0.5 pl-5 text-sm text-amber-800">
-                  {bem.origemPlanilha.observacoes.map((o) => (
-                    <li key={o}>{o}</li>
-                  ))}
-                </ul>
-              )}
-              <details className="mt-2 text-sm">
-                <summary className="cursor-pointer text-blue-700">Ver valores originais</summary>
-                <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
-                  {Object.entries(bem.origemPlanilha.dados as Record<string, string>).map(([k, v]) => (
-                    <div key={k} className="contents">
-                      <dt className="text-slate-600">{k}</dt>
-                      <dd className="font-mono break-all text-slate-900">{v || "—"}</dd>
-                    </div>
-                  ))}
-                </dl>
-              </details>
-            </Cartao>
-          )}
+      <div className="grid gap-2 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
+        <div className="flex min-w-0 flex-col gap-2">
+          <Quadro titulo="Dados do bem" esticar>
+            <Dados dados={dados} />
+          </Quadro>
+          {esquerda.map((x) => x.quadro)}
         </div>
-
-        <div className="space-y-4">
-          <Cartao>
-            <h2 className="mb-3 font-bold text-slate-900">Movimentações</h2>
-            {bem.movimentacoes.length === 0 ? (
-              <p className="text-sm text-slate-600">Nenhuma movimentação.</p>
-            ) : (
-              <ol className="space-y-3 text-sm">
-                {bem.movimentacoes.map((m) => (
-                  <li key={m.id} className="border-l-2 border-blue-200 pl-3">
-                    {(m.deLocal !== m.paraLocal) && (
-                      <p className="text-slate-800">Local: {m.deLocal ?? "(sem local)"} → {m.paraLocal ?? "(sem local)"}</p>
-                    )}
-                    {(m.deSetor !== m.paraSetor) && (
-                      <p className="text-slate-800">Setor: {m.deSetor ?? "(sem setor)"} → {m.paraSetor ?? "(sem setor)"}</p>
-                    )}
-                    <p className="text-slate-600">Motivo: {m.motivo}</p>
-                    <p className="text-xs text-slate-600">
-                      {m.usuario ?? "—"} · {formatarData(m.criadoEm)}
-                    </p>
-                  </li>
-                ))}
-              </ol>
-            )}
-          </Cartao>
-
-          <Cartao>
-            <h2 className="mb-3 font-bold text-slate-900">Histórico de alterações</h2>
-            <ol className="space-y-3 text-sm">
-              {bem.eventos.map((e) => (
-                <li key={e.id} className="border-l-2 border-slate-200 pl-3">
-                  {descreverEvento(e.acao, e.antes as Mudancas, e.depois as Mudancas).map((linha, i) => (
-                    <p key={i} className="break-words text-slate-800">
-                      {linha}
-                    </p>
-                  ))}
-                  <p className="text-xs text-slate-600">
-                    {e.usuario ?? "sistema"} · {formatarData(e.criadoEm)}
-                  </p>
-                </li>
-              ))}
-              {bem.importacaoId && (
-                <li className="border-l-2 border-slate-200 pl-3">
-                  <p className="text-slate-800">
-                    Importado da planilha{" "}
-                    <Link href={`/admin/importar/${bem.importacaoId}`} className="text-blue-700 underline">
-                      (ver importação)
-                    </Link>
-                  </p>
-                  <p className="text-xs text-slate-600">{formatarData(bem.criadoEm)}</p>
-                </li>
-              )}
-              {!bem.importacaoId && bem.eventos.length === 0 && <li className="text-slate-600">Sem registros.</li>}
-            </ol>
-          </Cartao>
+        <div className="flex min-w-0 flex-col gap-2">
+          {direita.map((x) => x.quadro)}
+          <Quadro titulo="Histórico" esticar>
+            <Historico itens={historico} visiveis={visiveis} />
+          </Quadro>
         </div>
       </div>
     </>
+  );
+}
+
+function Quadro({ titulo, esticar = false, children }: { titulo: string; esticar?: boolean; children: ReactNode }) {
+  return (
+    <Cartao className={cx("flex flex-col", esticar && "flex-1")}>
+      <h2 className="mb-3 text-sm font-semibold text-slate-900">{titulo}</h2>
+      {children}
+    </Cartao>
   );
 }

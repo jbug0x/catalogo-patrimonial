@@ -51,6 +51,7 @@ Bens que já estão no sistema (mesmo patrimônio ou, sem ele, mesma série) fic
 - **Movimentação** com motivo obrigatório e histórico (quem, quando, de onde, para onde).
 - **Auditoria** de toda criação, edição, exclusão, movimentação, importação e alteração de cadastros.
 - **Cadastros** de setores, locais, categorias, origens (renomear e desativar) e formatos de número.
+- **Ajuda:** manual com o passo a passo de cada tarefa e uma busca que entende perguntas ("como crio um novo usuário?"), com sinônimos e erros de digitação. Não usa IA nem internet. Cada perfil vê só o que pode fazer.
 - **Perfis:** Administrador (tudo), Técnico (cadastra, edita e move bens) e Consulta (só vê).
 
 ## Rodar em desenvolvimento
@@ -185,11 +186,13 @@ src/
     admin/modelos/      salvar, exportar, importar e trocar a configuração
     admin/aparencia/    nome, logo e cores da instituição
     admin/usuarios/     usuários e perfis
+    ajuda/              manual e busca
   db/schema.ts          tabelas
   lib/patrimonio.ts     limpeza e separação dos números
   lib/regras.ts         origens e formatos de número (regras puras, testadas)
   lib/pendencias.ts     regras de pendência (puras, testadas)
   lib/importacao/       leitura da planilha, detecção de tabelas, campos, plano e gravação
+  lib/ajuda/            textos do manual (artigos.ts) e a busca (busca.ts)
   lib/auditoria.ts      registro de auditoria
 tests/                  testes (vitest)
 drizzle/                migrações SQL
@@ -202,7 +205,8 @@ Em **Admin > Aparência**, sem mexer no código:
 
 - **Textos:** nome do sistema, unidade, instituição e órgão superior.
 - **Logo:** PNG, JPG ou WebP de até 500 KB. Fica no banco e entra no backup.
-- **Cores:** principal, rodapé e destaque. Os outros tons saem da cor principal; se ela for clara demais para texto branco, o sistema usa a versão mais escura mais próxima.
+- **Cor principal:** botões, links e gráficos. O resto é neutro. O sistema a clareia no tema escuro ou escurece no claro quando precisa, para dar leitura.
+- **Tema:** começa no escuro. Cada pessoa troca pelo botão no topo, e a escolha fica no navegador dela.
 
 A tela mostra uma prévia antes de salvar. Vale para todos os usuários, para a tela de login, o ícone da aba e o Excel do Resumo.
 

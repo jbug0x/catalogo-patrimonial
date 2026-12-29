@@ -93,7 +93,7 @@ export function TabelaDaPlanilha({
                           onChange={(e) => mapear(c.indice, e.target.value)}
                           className={cx(
                             classeSelect,
-                            campo ? "border-blue-300 bg-blue-50 text-blue-900" : "border-slate-300 bg-white text-slate-600",
+                            campo ? "border-blue-300 bg-blue-50 text-blue-900" : "border-slate-300 bg-superficie text-slate-600",
                           )}
                         >
                           <option value="">Não importar</option>
@@ -108,7 +108,7 @@ export function TabelaDaPlanilha({
                   })}
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody className="divide-y divide-slate-200">
                 {tabela.amostra.map((l) => (
                   <tr key={l.linha}>
                     {tabela.colunas.map((c) => (
@@ -175,7 +175,7 @@ export function TabelaDaPlanilha({
                   id={`${id}-origem`}
                   value={config.origemId}
                   onChange={(e) => aoMudar({ ...config, origemId: e.target.value })}
-                  className="block w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 pr-8 text-base"
+                  className="block w-full rounded-lg border border-slate-300 bg-superficie px-3 py-2.5 pr-8 text-base"
                 >
                   {cadastros.origens.map((o) => (
                     <option key={o.id} value={o.id}>

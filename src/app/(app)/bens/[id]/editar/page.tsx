@@ -29,7 +29,7 @@ export default async function PaginaEditarBem({ params, searchParams }: PageProp
   const pc = bem.computador;
 
   return (
-    <div className="max-w-3xl">
+    <>
       <Link href={volta} className="mb-3 inline-block text-sm text-blue-700">
         ‹ {volta === voltar ? "Pendências" : "Voltar"}
       </Link>
@@ -67,6 +67,6 @@ export default async function PaginaEditarBem({ params, searchParams }: PageProp
           fotos: bem.fotos,
         }}
       />
-    </div>
+    </>
   );
 }

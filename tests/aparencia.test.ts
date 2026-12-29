@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { APARENCIA_PADRAO, esquemaAparencia, tipoDaLogo, tituloDoSistema, variaveisCss } from "@/lib/aparencia";
-import { contrasteComBranco, corLegivel, escalaDeTons, TONS } from "@/lib/cores";
+import { contraste, contrasteComBranco, corLegivel, escalaDeTons, escalaEscura, SUPERFICIE_ESCURA, TONS } from "@/lib/cores";
+import { lerValorDoTema } from "@/lib/tema";
 
 describe("cores", () => {
   it("mantém a cor escolhida quando texto branco fica legível sobre ela", () => {
@@ -43,11 +44,20 @@ describe("aparência", () => {
     expect(tituloDoSistema({ nomeSistema: "Patrimônio", unidade: "" })).toBe("Patrimônio");
   });
 
-  it("gera as variáveis que o CSS usa", () => {
-    const v = variaveisCss(APARENCIA_PADRAO);
-    expect(v["--color-blue-700"]).toBe(APARENCIA_PADRAO.corPrincipal);
-    expect(v["--color-rodape"]).toBe(APARENCIA_PADRAO.corRodape);
-    expect(v["--color-destaque"]).toBe(APARENCIA_PADRAO.corDestaque);
+  it("gera as variáveis que o CSS usa, em cada tema", () => {
+    expect(variaveisCss(APARENCIA_PADRAO, "claro")["--color-blue-700"]).toBe(APARENCIA_PADRAO.corPrincipal);
+    for (const corPrincipal of ["#3f4fa3", "#ffd400", "#000000", "#ffffff", "#c00000", "#00ff00"]) {
+      for (const tema of ["claro", "escuro"] as const) {
+        const v = variaveisCss({ corPrincipal }, tema);
+        expect(contraste(v["--color-sobre"], v["--color-blue-700"]), `${corPrincipal} ${tema}`).toBeGreaterThanOrEqual(4.5);
+      }
+      expect(contraste(escalaEscura(corPrincipal)[700], SUPERFICIE_ESCURA)).toBeGreaterThanOrEqual(6);
+    }
+    expect(escalaEscura("#ffd400")[700]).toBe("#ffd400");
+  });
+
+  it("tema: escuro é o padrão", () => {
+    expect([undefined, "", "xx", "escuro", "claro"].map(lerValorDoTema)).toEqual(["escuro", "escuro", "escuro", "escuro", "claro"]);
   });
 
   it("reconhece a logo pelo conteúdo e recusa SVG", () => {

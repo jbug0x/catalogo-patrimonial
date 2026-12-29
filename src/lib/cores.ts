@@ -48,11 +48,18 @@ const misturar = (de: Lab, para: Lab, t: number) => de.map((v, i) => v + (para[i
 const BRANCO: Lab = [1, 0, 0];
 const PRETO: Lab = [0, 0, 0];
 
-/** Contraste com o branco (WCAG): 4,5 é o mínimo para texto. */
-export function contrasteComBranco(hex: string) {
+const luminancia = (hex: string) => {
   const [r, g, b] = linear(hex);
-  return 1.05 / (0.2126 * r + 0.7152 * g + 0.0722 * b + 0.05);
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+};
+
+/** Contraste entre duas cores (WCAG): 4,5 é o mínimo para texto. */
+export function contraste(a: string, b: string) {
+  const [claro, escuro] = [luminancia(a), luminancia(b)].sort((x, y) => y - x);
+  return (claro + 0.05) / (escuro + 0.05);
 }
+
+export const contrasteComBranco = (hex: string) => contraste(hex, "#ffffff");
 
 /** A própria cor ou, se texto branco não ficar legível sobre ela, a mais próxima que serve. */
 export function corLegivel(hex: string): string {
@@ -77,3 +84,30 @@ export function escalaDeTons(hex: string): Record<Tom, string> {
     }),
   ) as Record<Tom, string>;
 }
+
+/** Fundo dos quadros no tema escuro (`--color-superficie` em globals.css). */
+export const SUPERFICIE_ESCURA = "#151615";
+const TINTA_ESCURA = "#0c0d0c";
+
+// No escuro a escala se inverte: os tons baixos somem no fundo, e os altos são o texto.
+const APAGAR: Partial<Record<Tom, number>> = { 50: 0.12, 100: 0.18, 200: 0.3, 300: 0.45, 400: 0.6, 500: 0.75, 600: 0.88 };
+
+/** Tons para o tema escuro: a cor escolhida, clareada só se não der para ler sobre o fundo. */
+export function escalaEscura(hex: string): Record<Tom, string> {
+  // Sobe só a luz: misturar com branco deixaria a cor lavada.
+  const [luz, a, b] = paraOklab(hex);
+  let principal = hex.toLowerCase();
+  for (let l = luz + 0.01; contraste(principal, SUPERFICIE_ESCURA) < 6 && l < 1; l += 0.01) principal = deOklab([l, a, b]);
+  const base = paraOklab(principal);
+  const fundo = paraOklab(SUPERFICIE_ESCURA);
+  return Object.fromEntries(
+    TONS.map((tom) => {
+      if (APAGAR[tom]) return [tom, deOklab(misturar(fundo, base, APAGAR[tom]))];
+      if (ESCURECER[tom]) return [tom, deOklab(misturar(base, BRANCO, ESCURECER[tom]))];
+      return [tom, principal];
+    }),
+  ) as Record<Tom, string>;
+}
+
+/** Cor do texto em cima da cor principal. */
+export const corSobre = (hex: string) => (contrasteComBranco(hex) >= contraste(hex, TINTA_ESCURA) ? "#ffffff" : TINTA_ESCURA);

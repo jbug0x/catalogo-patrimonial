@@ -17,7 +17,7 @@ export function rotuloDoBem(b: {
   return onde ? `${b.descricao} (${onde})` : b.descricao;
 }
 
-export async function bensParaPendencias(bd: Bd): Promise<(BemParaPendencias & { codigo: string })[]> {
+export async function bensParaPendencias(bd: Bd): Promise<(BemParaPendencias & { codigo: string; setorId: string | null; setor: string | null })[]> {
   const [linhas, numeros, monitores] = await Promise.all([
     bd
       .select({
@@ -69,6 +69,8 @@ export async function bensParaPendencias(bd: Bd): Promise<(BemParaPendencias & {
     id: b.id,
     rotulo: rotuloDoBem(b),
     codigo: b.codigo,
+    setorId: b.setorId,
+    setor: b.setor,
     categoria: b.categoria,
     tipo: b.tipo ?? "geral",
     origemId: b.origemId,

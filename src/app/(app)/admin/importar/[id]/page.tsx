@@ -42,42 +42,49 @@ export default async function PaginaRelatorioImportacao({ params }: PageProps<"/
   const anotadas = linhas.filter((l) => l.observacoes.length).sort((a, b) => a.aba.localeCompare(b.aba) || a.linha - b.linha);
 
   return (
-    <div className="max-w-3xl space-y-4">
-      <div>
-        <Link href="/admin/importar" className="mb-3 inline-block text-sm text-blue-700">
-          ‹ Importar planilha
-        </Link>
-        <Titulo descricao={`${imp.usuario ?? "Linha de comando"} · ${formatarData(imp.criadoEm)}`}>{imp.nomeArquivo}</Titulo>
+    <>
+      <Link href="/admin/importar" className="mb-3 inline-block text-sm text-blue-700">
+        ‹ Importar planilha
+      </Link>
+      <Titulo descricao={`${imp.usuario ?? "Linha de comando"} · ${formatarData(imp.criadoEm)}`}>{imp.nomeArquivo}</Titulo>
+
+      <div className="grid gap-2 lg:grid-cols-2 lg:has-[details[open]]:items-start">
+        <Cartao className="flex flex-col">
+          <h2 className="mb-3 text-sm font-semibold text-slate-900">O que entrou</h2>
+          <table className="w-full flex-1 border-y border-slate-200 text-sm">
+            <tbody className="divide-y divide-slate-200">
+              {resumo.abas.map((a) => (
+                <tr key={a.aba}>
+                  <td className="py-1.5 text-slate-700">{a.aba}</td>
+                  <td className="py-1.5 text-right tabular-nums">{a.bens} bens</td>
+                </tr>
+              ))}
+              <tr>
+                <td className="py-1.5 font-medium">Total importado</td>
+                <td className="py-1.5 text-right font-semibold tabular-nums">{resumo.bens} bens</td>
+              </tr>
+            </tbody>
+          </table>
+          <p className="mt-3 text-xs text-slate-600">
+            {resumo.setores} setores, {resumo.locais} locais e {resumo.categorias} categorias na planilha.
+            {!!resumo.jaExistentes && ` ${resumo.jaExistentes} linhas ficaram de fora porque o bem já estava no sistema.`}
+            {resumo.abasIgnoradas.length > 0 && ` Abas ignoradas: ${resumo.abasIgnoradas.join(", ")}.`}
+          </p>
+        </Cartao>
+
+        <Cartao>
+          <h2 className="mb-1 text-sm font-semibold text-slate-900">Pendências atuais destes bens ({pendencias.length})</h2>
+          <p className="mb-3 text-xs text-slate-600">Recalculadas agora: o que já foi corrigido não aparece mais.</p>
+          <ListaPendencias pendencias={pendencias} linkDoBem={(bemId) => `/bens/${bemId}`} />
+        </Cartao>
       </div>
 
-      <Cartao>
-        <table className="w-full text-sm">
-          <tbody className="divide-y divide-slate-100">
-            {resumo.abas.map((a) => (
-              <tr key={a.aba}>
-                <td className="py-1.5 text-slate-700">{a.aba}</td>
-                <td className="py-1.5 text-right tabular-nums">{a.bens} bens</td>
-              </tr>
-            ))}
-            <tr>
-              <td className="py-1.5 font-medium">Total importado</td>
-              <td className="py-1.5 text-right font-semibold tabular-nums">{resumo.bens} bens</td>
-            </tr>
-          </tbody>
-        </table>
-        <p className="mt-2 text-xs text-slate-600">
-          {resumo.setores} setores, {resumo.locais} locais e {resumo.categorias} categorias na planilha.
-          {!!resumo.jaExistentes && ` ${resumo.jaExistentes} linhas ficaram de fora porque o bem já estava no sistema.`}
-          {resumo.abasIgnoradas.length > 0 && ` Abas ignoradas: ${resumo.abasIgnoradas.join(", ")}.`}
-        </p>
-      </Cartao>
-
       {anotadas.length > 0 && (
-        <Cartao>
-          <h2 className="mb-2 font-bold text-slate-900">Observações da importação ({anotadas.length})</h2>
-          <ul className="space-y-1 text-sm">
+        <Cartao className="mt-2">
+          <h2 className="mb-2 text-sm font-semibold text-slate-900">Observações da importação ({anotadas.length})</h2>
+          <ul className="text-sm">
             {anotadas.map((l) => (
-              <li key={`${l.aba}:${l.linha}`}>
+              <li key={`${l.aba}:${l.linha}`} className="border-t border-slate-200 py-1.5">
                 {l.bemId ? (
                   <Link href={`/bens/${l.bemId}`} className="text-slate-600 hover:underline">
                     {l.aba}, linha {l.linha}:
@@ -93,12 +100,6 @@ export default async function PaginaRelatorioImportacao({ params }: PageProps<"/
           </ul>
         </Cartao>
       )}
-
-      <Cartao>
-        <h2 className="mb-1 font-bold text-slate-900">Pendências atuais destes bens ({pendencias.length})</h2>
-        <p className="mb-3 text-xs text-slate-600">Recalculadas agora: o que já foi corrigido não aparece mais.</p>
-        <ListaPendencias pendencias={pendencias} linkDoBem={(bemId) => `/bens/${bemId}`} />
-      </Cartao>
-    </div>
+    </>
   );
 }

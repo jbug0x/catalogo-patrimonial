@@ -1,6 +1,7 @@
 // Nome, textos e cores que cada instituição escolhe em Admin > Aparência.
 import { z } from "zod";
-import { corLegivel, escalaDeTons } from "./cores";
+import { corSobre, escalaDeTons, escalaEscura } from "./cores";
+import type { Tema } from "./tema";
 
 /** Onde está o código desta versão. A licença (AGPL-3.0) pede que quem usa consiga chegar a ele. */
 export const CODIGO_FONTE = "https://github.com/jbug0x/catalogo-patrimonial";
@@ -69,12 +70,12 @@ export const esquemaAparencia = z.object({
 /** "Controle de Patrimônio TI": título da aba, da página inicial e do Excel. */
 export const tituloDoSistema = (a: Pick<Aparencia, "nomeSistema" | "unidade">) => [a.nomeSistema, a.unidade].filter(Boolean).join(" ");
 
-/** Variáveis que trocam as cores de `globals.css`. As telas continuam usando `blue-700` etc. */
-export function variaveisCss(a: Pick<Aparencia, "corPrincipal" | "corRodape" | "corDestaque">): Record<`--${string}`, string> {
+/** Variáveis que trocam a cor principal de `globals.css`. As telas continuam usando `blue-700` etc. */
+export function variaveisCss(a: Pick<Aparencia, "corPrincipal">, tema: Tema): Record<`--${string}`, string> {
+  const tons = tema === "escuro" ? escalaEscura(a.corPrincipal) : escalaDeTons(a.corPrincipal);
   return {
-    ...Object.fromEntries(Object.entries(escalaDeTons(a.corPrincipal)).map(([tom, hex]) => [`--color-blue-${tom}`, hex])),
-    "--color-rodape": corLegivel(a.corRodape),
-    "--color-destaque": a.corDestaque,
+    ...Object.fromEntries(Object.entries(tons).map(([tom, hex]) => [`--color-blue-${tom}`, hex])),
+    "--color-sobre": corSobre(tons[700]),
   };
 }
 

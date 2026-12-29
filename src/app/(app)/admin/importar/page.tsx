@@ -29,24 +29,21 @@ export default async function PaginaImportar() {
     .orderBy(desc(importacoes.criadoEm));
 
   return (
-    <div className="max-w-5xl">
-      <Link href="/admin" className="mb-3 inline-block text-sm text-blue-700">
-        ‹ Administração
-      </Link>
+    <>
       <Titulo descricao="Escolha as tabelas e as colunas de qualquer planilha Excel. Os dados entram como estão; o que estiver estranho vira pendência.">
         Importar planilha
       </Titulo>
       <ImportarPlanilha cadastros={{ categorias: cats, setores: sets, locais: locs, origens: origens.filter((o) => o.ativo) }} />
 
       {anteriores.length > 0 && (
-        <Cartao className="mt-6 p-0 sm:p-0">
-          <h2 className="px-4 pt-4 font-bold text-slate-900">Importações feitas</h2>
-          <ul className="mt-2 divide-y divide-slate-100">
+        <Cartao className="mt-2 p-0">
+          <h2 className="px-4 pt-4 pb-3 text-sm font-semibold text-slate-900 sm:px-5 sm:pt-5">Importações feitas</h2>
+          <ul className="text-sm">
             {anteriores.map((i) => (
-              <li key={i.id}>
-                <Link href={`/admin/importar/${i.id}`} className="block px-4 py-2.5 hover:bg-slate-50">
-                  <p className="truncate text-sm font-semibold text-slate-900">{i.nomeArquivo}</p>
-                  <p className="text-xs text-slate-600">
+              <li key={i.id} className="border-t border-slate-200">
+                <Link href={`/admin/importar/${i.id}`} className="flex flex-col gap-x-6 px-4 py-2.5 hover:bg-slate-50 sm:flex-row sm:px-5">
+                  <p className="min-w-0 flex-1 truncate font-medium text-slate-900">{i.nomeArquivo}</p>
+                  <p className="shrink-0 text-slate-600">
                     {(i.resumo as { bens: number }).bens} bens · {i.usuario ?? "linha de comando"} · {formatarData(i.criadoEm)}
                   </p>
                 </Link>
@@ -55,6 +52,6 @@ export default async function PaginaImportar() {
           </ul>
         </Cartao>
       )}
-    </div>
+    </>
   );
 }

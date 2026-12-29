@@ -39,7 +39,7 @@ export default async function PaginaNovoBem({ searchParams }: PageProps<"/bens/n
   const nomePc = pc?.computador?.nomeRede ?? pc?.codigo;
 
   return (
-    <div className="max-w-3xl">
+    <>
       <Link href={inicial ? comVoltar(`/bens/${pc!.id}`, voltar) : (voltar ?? "/bens")} className="mb-3 inline-block text-sm text-blue-700">
         ‹ {inicial ? nomePc : "Bens"}
       </Link>
@@ -55,6 +55,6 @@ export default async function PaginaNovoBem({ searchParams }: PageProps<"/bens/n
         inicial={inicial}
         voltar={voltar}
       />
-    </div>
+    </>
   );
 }

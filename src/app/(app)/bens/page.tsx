@@ -9,6 +9,7 @@ import { painelDePendencias } from "@/lib/pendencias-bd";
 import { podeEditar } from "@/lib/perfis";
 import { comVoltar } from "@/lib/voltar";
 import { LembrarLista } from "@/components/lembrar-lista";
+import { Paginacao } from "@/components/paginacao";
 import { FormFiltros } from "./form-filtros";
 import { MenusFiltro } from "./menus-filtro";
 import { AvisoExcluido } from "./aviso-excluido";
@@ -48,55 +49,93 @@ export default async function PaginaBens({ searchParams }: PageProps<"/bens">) {
 
   const ativos = <T extends { ativo: boolean }>(l: T[]) => l.filter((x) => x.ativo);
   const lista = linhas.length === 0 ? (
-    <p className="py-10 text-center text-sm text-slate-600">
+    <p className="rounded-xl border border-slate-200 bg-superficie p-5 text-sm">
       {filtrando ? "Nenhum bem encontrado com esses filtros." : "Nenhum bem cadastrado ainda."}
     </p>
   ) : (
-    <Cartao className="p-0 sm:p-0">
-      <ul className="divide-y divide-slate-100">
-        {linhas.map((b) => {
-          const st = rotuloStatus(b.status);
-          return (
-            <li key={b.id} className="flex items-center">
-              <MarcarBem id={b.id} rotulo={b.numero ?? b.codigo} />
-              <Link href={comVoltar(`/bens/${b.id}`, estaLista)} className="flex min-w-0 flex-1 items-center gap-3 px-3 py-2.5 hover:bg-slate-50">
-                {b.miniatura && (
-                  <div className="size-12 shrink-0 overflow-hidden rounded-lg bg-slate-100">
-                    {/* eslint-disable-next-line @next/next/no-img-element -- foto protegida por login */}
-                    <img src={`/${b.miniatura}`} alt="" className="size-full object-cover" loading="lazy" />
-                  </div>
+    <Cartao className="overflow-hidden p-0 sm:p-0">
+      <table className="w-full text-sm">
+        <thead className="hidden text-xs text-slate-600 lg:table-header-group">
+          <tr className="*:h-10 *:px-3 *:text-left *:font-normal">
+            {editor && (
+              <th scope="col" className="w-px">
+                <span className="sr-only">Marcar</span>
+              </th>
+            )}
+            <th scope="col">Patrimônio</th>
+            <th scope="col">Descrição</th>
+            <th scope="col">Categoria</th>
+            <th scope="col">Setor</th>
+            <th scope="col">Local</th>
+            <th scope="col">
+              <span className="sr-only">Situação</span>
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {linhas.map((b) => {
+            const st = rotuloStatus(b.status);
+            const nPendencias = porBem.get(b.id)?.length ?? 0;
+            return (
+              // O link do número cobre a linha toda; a caixa de marcar fica por cima dele.
+              <tr key={b.id} className="relative border-t border-slate-200 first:border-t-0 hover:bg-slate-100 has-checked:bg-blue-50 lg:first:border-t">
+                {editor && (
+                  <td className="relative z-[1] w-px p-0">
+                    <MarcarBem id={b.id} rotulo={b.numero ?? b.codigo} />
+                  </td>
                 )}
-                <div className="min-w-0 flex-1">
-                  <p className="truncate font-semibold text-slate-900">
-                    {b.numero ??
-                      (b.semPatrimonio ? (
-                        <span className="text-slate-600">Sem patrimônio</span>
-                      ) : (
-                        <span className="text-amber-700">Patrimônio não informado</span>
-                      ))}
-                    <span className="ml-2 text-xs font-normal text-slate-400">{b.codigo}</span>
+                <td className="w-full max-w-0 px-3 py-2.5 lg:w-auto lg:max-w-none lg:py-2">
+                  <div className="flex items-center gap-3">
+                    <div className="hidden size-9 shrink-0 overflow-hidden rounded bg-slate-100 has-[img]:block lg:block">
+                      {b.miniatura && (
+                        // eslint-disable-next-line @next/next/no-img-element -- foto protegida por login
+                        <img src={`/${b.miniatura}`} alt="" className="size-full object-cover" loading="lazy" />
+                      )}
+                    </div>
+                    <div className="min-w-0">
+                      <Link href={comVoltar(`/bens/${b.id}`, estaLista)} className="font-medium text-slate-900 after:absolute after:inset-0">
+                        {b.numero ??
+                          (b.semPatrimonio ? (
+                            <span className="text-slate-600">Sem patrimônio</span>
+                          ) : (
+                            <span className="text-amber-700">Não informado</span>
+                          ))}
+                      </Link>
+                      <span className="ml-2 inline-block text-xs whitespace-nowrap text-slate-600 lg:ml-0 lg:block">{b.codigo}</span>
+                      <p className="truncate lg:hidden">{b.nomeRede ? `${b.nomeRede} · ${b.descricao}` : b.descricao}</p>
+                      <p className="truncate text-xs text-slate-600 lg:hidden">
+                        {[b.categoria, b.local ?? "sem local", b.setor ?? "sem setor"].filter(Boolean).join(" · ")}
+                      </p>
+                    </div>
+                  </div>
+                </td>
+                <td className="hidden w-[30%] max-w-0 px-3 lg:table-cell">
+                  <p className="truncate text-slate-900" title={b.descricao}>
+                    {b.descricao}
                   </p>
-                  <p className="truncate text-sm text-slate-700">
-                    {b.nomeRede ? `${b.nomeRede} · ${b.descricao}` : b.descricao}
-                  </p>
-                  <p className="truncate text-xs text-slate-600">
-                    {[b.categoria, b.local ?? "sem local", b.setor].filter(Boolean).join(" · ")}
-                  </p>
-                </div>
-                <div className="flex shrink-0 flex-col items-end gap-1">
-                  {porBem.has(b.id) && (
-                    <Selo cor="amarelo">
-                      {porBem.get(b.id)!.length} {porBem.get(b.id)!.length === 1 ? "pendência" : "pendências"}
-                    </Selo>
-                  )}
-                  {b.status !== "ativo" && <Selo cor={st.cor}>{st.rotulo}</Selo>}
-                  {b.outraOrigem && <Selo cor="azul">{b.outraOrigem}</Selo>}
-                </div>
-              </Link>
-            </li>
-          );
-        })}
-      </ul>
+                  {b.nomeRede && <p className="truncate text-xs text-slate-600">{b.nomeRede}</p>}
+                </td>
+                {[b.categoria, b.setor, b.local].map((valor, i) => (
+                  <td key={i} className="hidden max-w-44 truncate px-3 lg:table-cell" title={valor ?? undefined}>
+                    {valor ?? <span className="text-slate-500">–</span>}
+                  </td>
+                ))}
+                <td className="py-2 pr-3 pl-1 text-right">
+                  <div className="flex flex-col items-end gap-1 whitespace-nowrap xl:flex-row xl:justify-end">
+                    {b.outraOrigem && <Selo cor="azul">{b.outraOrigem}</Selo>}
+                    {b.status !== "ativo" && <Selo cor={st.cor}>{st.rotulo}</Selo>}
+                    {nPendencias > 0 && (
+                      <Selo cor="amarelo">
+                        {nPendencias} {nPendencias === 1 ? "pendência" : "pendências"}
+                      </Selo>
+                    )}
+                  </div>
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
     </Cartao>
   );
 
@@ -117,9 +156,9 @@ export default async function PaginaBens({ searchParams }: PageProps<"/bens">) {
         )}
       </div>
 
-      <Cartao className="mb-4">
+      <div className="mb-3">
         <FormFiltros key={queryDosFiltros(parametros)}>
-          <div className="grid gap-2 sm:grid-cols-[1fr_auto]">
+          <div className="flex gap-2">
             <Input
               name="q"
               type="search"
@@ -128,26 +167,25 @@ export default async function PaginaBens({ searchParams }: PageProps<"/bens">) {
               aria-label="Buscar"
               autoComplete="off"
             />
-            <div className="flex gap-2">
-              <button type="submit" className={cx(classesBotao("secundario"), "flex-1")}>
-                Buscar
-              </button>
-              {filtrando && (
-                <Link href="/bens" className={classesBotao("fantasma")}>
-                  Limpar
-                </Link>
-              )}
-            </div>
+            <button type="submit" className={cx(classesBotao("secundario"), "shrink-0")}>
+              Buscar
+            </button>
+            {filtrando && (
+              <Link href="/bens" className={cx(classesBotao("fantasma"), "shrink-0")}>
+                Limpar
+              </Link>
+            )}
           </div>
-          <div className="mt-2 grid grid-cols-2 gap-2 lg:grid-cols-4">
+          {/* Sete menus: o último ocupa duas colunas onde sobraria uma. */}
+          <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4 xl:grid-cols-7">
             <MenusFiltro parametros={parametros} opcoes={opcoes} />
-            <Select name="pendentes" defaultValue={parametros.pendentes} aria-label="Pendências">
-              <option value="">Com e sem pendência</option>
-              <option value="1">Só com pendência</option>
+            <Select name="pendentes" defaultValue={parametros.pendentes} aria-label="Pendências" className="col-span-2 xl:col-span-1">
+              <option value="">Pendências</option>
+              <option value="1">Com pendência</option>
             </Select>
           </div>
         </FormFiltros>
-      </Cartao>
+      </div>
 
       {editor ? (
         <SelecaoLote
@@ -163,27 +201,7 @@ export default async function PaginaBens({ searchParams }: PageProps<"/bens">) {
         lista
       )}
 
-      {totalPaginas > 1 && (
-        <nav className="mt-4 flex items-center justify-between text-sm" aria-label="Páginas">
-          {pagina > 1 ? (
-            <Link href={linkPagina(pagina - 1)} className={classesBotao("secundario", true)}>
-              ‹ Anterior
-            </Link>
-          ) : (
-            <span />
-          )}
-          <span className="text-slate-600">
-            Página {pagina} de {totalPaginas}
-          </span>
-          {pagina < totalPaginas ? (
-            <Link href={linkPagina(pagina + 1)} className={classesBotao("secundario", true)}>
-              Próxima ›
-            </Link>
-          ) : (
-            <span />
-          )}
-        </nav>
-      )}
+      <Paginacao pagina={pagina} total={totalPaginas} link={linkPagina} className="mt-4" />
     </>
   );
 }

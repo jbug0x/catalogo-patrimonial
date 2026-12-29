@@ -9,6 +9,7 @@ import { opcoesDeCadastro } from "@/lib/consultas-bens";
 import { podeEditar } from "@/lib/perfis";
 import { comVoltar } from "@/lib/voltar";
 import { LembrarLista } from "@/components/lembrar-lista";
+import { Paginacao } from "@/components/paginacao";
 import { AvisoExcluido } from "../bens/aviso-excluido";
 import { MarcarBem, SelecaoLote, type CampoLote } from "../bens/selecao-lote";
 
@@ -60,7 +61,7 @@ export default async function PaginaPendencias({ searchParams }: PageProps<"/pen
         <Titulo>Pendências</Titulo>
         {aviso}
         <AvisoExcluido codigo={sp.excluido} />
-        <p className="text-sm text-emerald-700">Nenhuma pendência. Está tudo preenchido e sem conflito.</p>
+        <p className="rounded-xl border border-slate-200 bg-superficie p-5 text-sm text-emerald-700">Nenhuma pendência. Está tudo preenchido e sem conflito.</p>
       </>
     );
   }
@@ -70,55 +71,45 @@ export default async function PaginaPendencias({ searchParams }: PageProps<"/pen
   const daPagina = doTipo.slice((pagina - 1) * POR_PAGINA, pagina * POR_PAGINA);
   const lista = (
     <Cartao className="p-0 sm:p-0">
-      <h2 className="px-4 pt-4 pb-2 font-bold text-slate-900">
-        {TIPOS_PENDENCIA[tipo]} ({doTipo.length})
-      </h2>
-      {doTipo.length === 0 && <p className="px-4 pb-4 text-sm text-emerald-700">Nenhuma pendência deste tipo.</p>}
-      <ul className="divide-y divide-slate-100">
-        {daPagina.map((p) => (
-          <li key={p.chave} className={cx("flex items-start gap-3 py-2.5 pr-4 text-sm", !campos && "pl-4")}>
-            {campos && <MarcarBem id={p.bemIds[0]} rotulo={bens.get(p.bemIds[0])?.codigo ?? ""} />}
-            <div className="min-w-0 flex-1">
-              <p className="break-words text-slate-800">{p.descricao}</p>
-              {p.sugestao && <p className="text-xs text-blue-800">💡 {p.sugestao}</p>}
-              <p className="mt-0.5 flex flex-wrap gap-x-3 text-xs">
-                {[...new Set(p.bemIds)].map((id) => (
-                  <Link key={id} href={comVoltar(`/bens/${id}`, voltar)} className="text-blue-700 underline">
-                    {bens.get(id)?.numeros.find((n) => n.tipo === "principal")?.numero ?? bens.get(id)?.codigo}
-                    {p.bemIds.length > 1 && ` (${bens.get(id)?.codigo})`}
-                  </Link>
-                ))}
-              </p>
-            </div>
-            {editor && (
-              <Link href={comVoltar(`/bens/${p.bemIds[0]}/${acao}`, voltar)} className={cx(classesBotao("secundario", true), "shrink-0")}>
-                {acao === "mover" ? "Informar" : "Corrigir"}
-              </Link>
-            )}
-          </li>
-        ))}
+      {doTipo.length === 0 && <p className="p-4 text-sm text-emerald-700">Nenhuma pendência deste tipo.</p>}
+      <ul className="divide-y divide-slate-200 text-sm">
+        {daPagina.map((p) => {
+          const ids = [...new Set(p.bemIds)];
+          // Em "Sem setor" a coluna do setor diria sempre o mesmo: mostra a categoria.
+          const extra = [...new Set(ids.map((id) => (tipo === "sem_setor" ? bens.get(id)?.categoria : (bens.get(id)?.setor ?? "sem setor"))))].join(", ");
+          return (
+            <li key={p.chave} className={cx("flex items-center gap-3 py-2.5 pr-4", !campos && "pl-4")}>
+              {campos && <MarcarBem id={p.bemIds[0]} rotulo={bens.get(p.bemIds[0])?.codigo ?? ""} />}
+              <div className="grid min-w-0 flex-1 gap-x-6 gap-y-0.5 lg:grid-cols-[12rem_minmax(0,1fr)_11rem] lg:items-center">
+                <p className="flex flex-wrap gap-x-3 lg:flex-col">
+                  {ids.map((id) => {
+                    const numero = bens.get(id)?.numeros.find((n) => n.tipo === "principal")?.numero;
+                    return (
+                      <Link key={id} href={comVoltar(`/bens/${id}`, voltar)} className="font-medium text-slate-900 hover:underline">
+                        {numero ?? bens.get(id)?.codigo}
+                        {numero && <span className="ml-2 text-xs font-normal text-slate-600">{bens.get(id)?.codigo}</span>}
+                      </Link>
+                    );
+                  })}
+                </p>
+                <div className="min-w-0">
+                  <p className="break-words">{p.descricao}</p>
+                  {p.sugestao && <p className="text-xs text-blue-700">Sugestão: {p.sugestao}</p>}
+                </div>
+                <p className="truncate text-xs text-slate-600 lg:text-sm" title={extra}>
+                  {extra}
+                </p>
+              </div>
+              {editor && (
+                <Link href={comVoltar(`/bens/${p.bemIds[0]}/${acao}`, voltar)} className={cx(classesBotao("secundario", true), "shrink-0")}>
+                  {acao === "mover" ? "Informar" : "Corrigir"}
+                </Link>
+              )}
+            </li>
+          );
+        })}
       </ul>
-      {totalPaginas > 1 && (
-        <nav className="flex items-center justify-between border-t border-slate-100 px-4 py-3 text-sm" aria-label="Páginas">
-          {pagina > 1 ? (
-            <Link href={`/pendencias?tipo=${tipo}&pagina=${pagina - 1}`} className={classesBotao("secundario", true)}>
-              ‹ Anterior
-            </Link>
-          ) : (
-            <span />
-          )}
-          <span className="text-slate-600">
-            Página {pagina} de {totalPaginas}
-          </span>
-          {pagina < totalPaginas ? (
-            <Link href={`/pendencias?tipo=${tipo}&pagina=${pagina + 1}`} className={classesBotao("secundario", true)}>
-              Próxima ›
-            </Link>
-          ) : (
-            <span />
-          )}
-        </nav>
-      )}
+      <Paginacao pagina={pagina} total={totalPaginas} link={(p) => `/pendencias?tipo=${tipo}&pagina=${p}`} className="border-t border-slate-200 px-4 py-3" />
     </Cartao>
   );
 
@@ -132,46 +123,43 @@ export default async function PaginaPendencias({ searchParams }: PageProps<"/pen
       </Titulo>
       {aviso}
       <AvisoExcluido codigo={sp.excluido} />
-      <div className="grid gap-4 lg:grid-cols-[19rem_1fr] lg:items-start">
-        <Cartao className="p-2 sm:p-2">
-          <nav aria-label="Tipos de pendência">
-            <ul>
-              {resumo.map((r) => (
-                <li key={r.tipo}>
-                  <Link
-                    href={`/pendencias?tipo=${r.tipo}`}
-                    aria-current={r.tipo === tipo ? "page" : undefined}
-                    className={cx(
-                      "flex items-center gap-2 rounded-lg px-2.5 py-2 text-sm",
-                      r.tipo === tipo ? "bg-amber-100 font-medium text-amber-950" : "text-slate-700 hover:bg-slate-50",
-                    )}
-                  >
-                    <span className="flex-1">{r.rotulo}</span>
-                    <span className="tabular-nums">{r.total}</span>
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </nav>
-        </Cartao>
-
-        <div className="min-w-0">
-          {campos && opcoes ? (
-            <SelecaoLote
-              key={tipo}
-              campos={campos}
-              idsDaPagina={daPagina.map((p) => p.bemIds[0])}
-              idsDeTodos={doTipo.map((p) => p.bemIds[0])}
-              setores={opcoes.setores}
-              locais={opcoes.locais}
-            >
-              {lista}
-            </SelecaoLote>
-          ) : (
-            lista
-          )}
-        </div>
-      </div>
+      {/* Os tipos ficam em cima: ao lado, uma lista curta deixaria a tela pela metade. */}
+      <nav aria-label="Tipos de pendência" className="mb-4">
+        <ul className="flex flex-wrap gap-1.5">
+          {resumo.map((r) => (
+            <li key={r.tipo}>
+              <Link
+                href={`/pendencias?tipo=${r.tipo}`}
+                aria-current={r.tipo === tipo ? "page" : undefined}
+                className={cx(
+                  "flex items-center gap-2 rounded-lg border px-2.5 py-1.5 text-sm",
+                  r.tipo === tipo ? "border-blue-700 bg-blue-100 text-slate-900" : "border-slate-200 bg-superficie hover:bg-slate-100 hover:text-slate-900",
+                )}
+              >
+                {r.rotulo}
+                <span className="font-medium text-slate-900">{r.total.toLocaleString("pt-BR")}</span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </nav>
+      <h2 className="mb-2 font-semibold text-slate-900">
+        {TIPOS_PENDENCIA[tipo]} ({doTipo.length.toLocaleString("pt-BR")})
+      </h2>
+      {campos && opcoes ? (
+        <SelecaoLote
+          key={tipo}
+          campos={campos}
+          idsDaPagina={daPagina.map((p) => p.bemIds[0])}
+          idsDeTodos={doTipo.map((p) => p.bemIds[0])}
+          setores={opcoes.setores}
+          locais={opcoes.locais}
+        >
+          {lista}
+        </SelecaoLote>
+      ) : (
+        lista
+      )}
     </>
   );
 }

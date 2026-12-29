@@ -39,40 +39,42 @@ export default async function PaginaEditarUsuario({ params }: PageProps<"/admin/
       </Link>
       <Titulo descricao={`Login: ${u.login} (não pode ser alterado)`}>{u.nome}</Titulo>
 
-      <Cartao className="max-w-md">
-        <FormAcao action={editarUsuario.bind(null, u.id)} className="space-y-4">
-          <Campo rotulo="Nome" htmlFor="nome">
-            <Input id="nome" name="nome" defaultValue={u.nome} required />
-          </Campo>
-          <Campo rotulo="Perfil" htmlFor="perfil">
-            <Select id="perfil" name="perfil" defaultValue={u.perfil} disabled={ehVoceMesmo}>
-              {PERFIS.map((p) => (
-                <option key={p.valor} value={p.valor}>
-                  {p.rotulo}
-                </option>
-              ))}
-            </Select>
-            {/* Campo desabilitado não é enviado: repete o valor. */}
-            {ehVoceMesmo && <input type="hidden" name="perfil" value={u.perfil} />}
-          </Campo>
-          <label className="flex items-center gap-2 text-sm text-slate-700">
-            <input
-              type="checkbox"
-              name="ativo"
-              defaultChecked={u.ativo}
-              disabled={ehVoceMesmo}
-              className="size-4 rounded border-slate-300"
-            />
-            Conta ativa (pode entrar no sistema)
-          </label>
-          {ehVoceMesmo && <input type="hidden" name="ativo" value="on" />}
-          <Campo
-            rotulo="Nova senha"
-            htmlFor="novaSenha"
-            dica="Deixe em branco para manter a atual. Ao redefinir, a pessoa sai de todos os aparelhos."
-          >
-            <Input id="novaSenha" name="novaSenha" type="password" autoComplete="new-password" minLength={8} />
-          </Campo>
+      <Cartao>
+        <FormAcao action={editarUsuario.bind(null, u.id)}>
+          <div className="mb-4 grid items-start gap-4 sm:grid-cols-2">
+            <Campo rotulo="Nome" htmlFor="nome">
+              <Input id="nome" name="nome" defaultValue={u.nome} required />
+            </Campo>
+            <Campo rotulo="Perfil" htmlFor="perfil">
+              <Select id="perfil" name="perfil" defaultValue={u.perfil} disabled={ehVoceMesmo}>
+                {PERFIS.map((p) => (
+                  <option key={p.valor} value={p.valor}>
+                    {p.rotulo}
+                  </option>
+                ))}
+              </Select>
+              {/* Campo desabilitado não é enviado: repete o valor. */}
+              {ehVoceMesmo && <input type="hidden" name="perfil" value={u.perfil} />}
+            </Campo>
+            <Campo
+              rotulo="Nova senha"
+              htmlFor="novaSenha"
+              dica="Deixe em branco para manter a atual. Ao redefinir, a pessoa sai de todos os aparelhos."
+            >
+              <Input id="novaSenha" name="novaSenha" type="password" autoComplete="new-password" minLength={8} />
+            </Campo>
+            <label className="flex items-center gap-2 text-sm text-slate-700 sm:mt-8">
+              <input
+                type="checkbox"
+                name="ativo"
+                defaultChecked={u.ativo}
+                disabled={ehVoceMesmo}
+                className="size-4 rounded border-slate-300"
+              />
+              Conta ativa (pode entrar no sistema)
+            </label>
+            {ehVoceMesmo && <input type="hidden" name="ativo" value="on" />}
+          </div>
           <BotaoEnviar>Salvar</BotaoEnviar>
         </FormAcao>
       </Cartao>

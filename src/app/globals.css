@@ -2,8 +2,11 @@
 
 /*
  * Paleta do sistema. As escalas do Tailwind são trocadas por estas; as telas seguem usando
- * blue, slate, amber etc. O azul ("blue") é a cor principal: ele, `rodape` e `destaque` são
- * os valores iniciais, trocados em app/layout.tsx pelas cores escolhidas em Admin > Aparência.
+ * blue, slate, amber etc. O azul ("blue") é a cor principal: aqui está o valor inicial, trocado
+ * em app/layout.tsx pela cor escolhida em Admin > Aparência. `superficie` é o fundo dos quadros,
+ * e `sobre`, o texto em cima da cor principal.
+ *
+ * O tema escuro troca os mesmos nomes no fim do arquivo: nele, 50 é o fundo e 900, o texto forte.
  */
 @theme {
   /* principal */
@@ -29,8 +32,6 @@
   --color-amber-800: #473911;
   --color-amber-900: #2f250c;
   --color-amber-950: #2f250c;
-  --color-rodape: #3b4252;
-  --color-destaque: #e08a3c;
   /* sucesso */
   --color-emerald-50: #e7feeb;
   --color-emerald-100: #d8f4dc;
@@ -54,27 +55,94 @@
   --color-red-800: #6d1312;
   --color-red-900: #4d0606;
   /* neutro */
-  --color-slate-50: #f7fafe;
-  --color-slate-100: #eef4fc;
-  --color-slate-200: #e1e7ee;
-  --color-slate-300: #ccd1d9;
-  --color-slate-400: #a0a5ac;
-  --color-slate-500: #767b81;
-  --color-slate-600: #565b62;
-  --color-slate-700: #3e4349;
-  --color-slate-800: #272c31;
-  --color-slate-900: #15191e;
+  --color-superficie: #fcfdfb;
+  --color-sobre: #ffffff;
+  --color-slate-50: #f3f4f2;
+  --color-slate-100: #e9ebe7;
+  --color-slate-200: #dadcd7;
+  --color-slate-300: #c3c6bf;
+  --color-slate-400: #92968e;
+  --color-slate-500: #70746d;
+  --color-slate-600: #5a5e57;
+  --color-slate-700: #3b3e39;
+  --color-slate-800: #272a25;
+  --color-slate-900: #161815;
 
-  --shadow-cartao: 0 1px 6px 1px rgb(0 0 0 / 0.1);
+  /* Pesos mais leves: a hierarquia vem do tamanho e da cor. */
+  --font-weight-semibold: 500;
+  --font-weight-bold: 600;
+  --font-weight-extrabold: 600;
+  --font-weight-black: 600;
+
+  --radius-lg: 0.375rem;
+  --radius-xl: 0.5rem;
 }
 
 @theme inline {
-  --font-sans: var(--font-open-sans), ui-sans-serif, system-ui, sans-serif;
-  --font-display: var(--font-nunito), var(--font-open-sans), ui-sans-serif, sans-serif;
+  --font-sans: var(--font-manrope), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-manrope), ui-sans-serif, system-ui, sans-serif;
 }
 
-:root {
+/* Repete os neutros claros para a prévia clara funcionar dentro da página escura (Aparência). */
+[data-tema="claro"] {
   color-scheme: light;
+  --color-superficie: #fcfdfb;
+  --color-slate-50: #f3f4f2;
+  --color-slate-100: #e9ebe7;
+  --color-slate-200: #dadcd7;
+  --color-slate-300: #c3c6bf;
+  --color-slate-400: #92968e;
+  --color-slate-500: #70746d;
+  --color-slate-600: #5a5e57;
+  --color-slate-700: #3b3e39;
+  --color-slate-800: #272a25;
+  --color-slate-900: #161815;
+}
+
+[data-tema="escuro"] {
+  color-scheme: dark;
+  --color-superficie: #151615;
+  --color-slate-50: #0c0d0c;
+  --color-slate-100: #1f211f;
+  --color-slate-200: #2a2c2a;
+  --color-slate-300: #3d403c;
+  --color-slate-400: #6f736c;
+  --color-slate-500: #8b8f87;
+  --color-slate-600: #a0a49c;
+  --color-slate-700: #c9cbc6;
+  --color-slate-800: #e0e2dc;
+  --color-slate-900: #f3f4f1;
+  --color-amber-50: #29230f;
+  --color-amber-100: #3a3114;
+  --color-amber-200: #4d411a;
+  --color-amber-300: #655522;
+  --color-amber-400: #a88a32;
+  --color-amber-500: #c9a63f;
+  --color-amber-600: #d8b84f;
+  --color-amber-700: #e3c667;
+  --color-amber-800: #e9d082;
+  --color-amber-900: #efdca1;
+  --color-amber-950: #f5e8c0;
+  --color-emerald-50: #12251a;
+  --color-emerald-100: #183222;
+  --color-emerald-200: #20442d;
+  --color-emerald-300: #2c5e3e;
+  --color-emerald-400: #3f8757;
+  --color-emerald-500: #55a86f;
+  --color-emerald-600: #6bbd84;
+  --color-emerald-700: #83cc99;
+  --color-emerald-800: #9fdab0;
+  --color-emerald-900: #c0e8cb;
+  --color-red-50: #2c1614;
+  --color-red-100: #3d1d1a;
+  --color-red-200: #572a26;
+  --color-red-300: #7a3a35;
+  --color-red-400: #b0544c;
+  --color-red-500: #d86e65;
+  --color-red-600: #e58279;
+  --color-red-700: #f0988f;
+  --color-red-800: #f5b0a9;
+  --color-red-900: #f9cbc6;
 }
 
 @layer base {

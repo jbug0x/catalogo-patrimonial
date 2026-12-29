@@ -1,14 +1,14 @@
 import type { Metadata, Viewport } from "next";
-import { Nunito, Open_Sans } from "next/font/google";
+import { Manrope } from "next/font/google";
 import type { CSSProperties } from "react";
 import { tituloDoSistema, variaveisCss } from "@/lib/aparencia";
 import { lerAparencia } from "@/lib/aparencia-bd";
 import { escalaDeTons } from "@/lib/cores";
+import { lerTema } from "@/lib/tema-cookie";
 import "./globals.css";
 
-// Nunito nos títulos, Open Sans no texto. Baixadas no build e servidas por nós.
-const nunito = Nunito({ variable: "--font-nunito", subsets: ["latin"] });
-const openSans = Open_Sans({ variable: "--font-open-sans", subsets: ["latin"] });
+// Baixada no build e servida por nós.
+const manrope = Manrope({ variable: "--font-manrope", subsets: ["latin"] });
 
 /** Uma caixa na cor principal: o ícone acompanha a aparência escolhida. */
 function icone(corPrincipal: string) {
@@ -30,19 +30,19 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export async function generateViewport(): Promise<Viewport> {
-  const { corPrincipal } = await lerAparencia();
-  return { themeColor: escalaDeTons(corPrincipal)[800], width: "device-width", initialScale: 1 };
+  return { themeColor: (await lerTema()) === "escuro" ? "#0c0d0c" : "#f3f4f2", width: "device-width", initialScale: 1 };
 }
 
 export default async function RootLayout({ children }: LayoutProps<"/">) {
-  const aparencia = await lerAparencia();
+  const [aparencia, tema] = await Promise.all([lerAparencia(), lerTema()]);
   return (
     <html
       lang="pt-BR"
-      className={`${nunito.variable} ${openSans.variable} h-full antialiased`}
-      style={variaveisCss(aparencia) as CSSProperties}
+      data-tema={tema}
+      className={`${manrope.variable} h-full antialiased`}
+      style={variaveisCss(aparencia, tema) as CSSProperties}
     >
-      <body className="min-h-full bg-slate-50 text-slate-900">{children}</body>
+      <body className="min-h-full bg-slate-50 text-slate-700">{children}</body>
     </html>
   );
 }

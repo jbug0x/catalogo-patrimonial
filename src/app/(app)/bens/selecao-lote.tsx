@@ -125,7 +125,7 @@ export function SelecaoLote({
         <label className="flex cursor-pointer items-center gap-2 py-1">
           <input
             type="checkbox"
-            className="size-5"
+            className="size-5 accent-blue-700 lg:size-4"
             checked={paginaToda}
             ref={(el) => {
               if (el) el.indeterminate = algum && !paginaToda;
@@ -157,7 +157,7 @@ export function SelecaoLote({
       {/* No celular a barra é fixa acima do menu; este espaço evita que ela cubra o fim da lista. */}
       {marcados.size > 0 && <div className="h-16 sm:hidden" />}
       {marcados.size > 0 && (
-        <div className="fixed inset-x-4 bottom-20 z-[6] rounded-xl border border-slate-300 bg-white p-3 shadow-lg sm:sticky sm:inset-x-auto sm:bottom-4 sm:mt-4">
+        <div className="fixed inset-x-4 bottom-20 z-[6] rounded-xl border border-slate-300 bg-superficie p-3 shadow-lg sm:sticky sm:inset-x-auto sm:bottom-4 sm:mt-4">
           <div className="flex flex-wrap items-center gap-2">
             <p className="flex-1 text-sm font-semibold text-slate-900" aria-live="polite">
               {contar(marcados.size)} {marcados.size === 1 ? "marcado" : "marcados"}
@@ -228,10 +228,10 @@ export function MarcarBem({ id, rotulo }: { id: string; rotulo: string }) {
   const selecao = useContext(Contexto);
   if (!selecao) return null;
   return (
-    <label className="flex shrink-0 cursor-pointer items-center self-stretch py-2 pr-1 pl-3">
+    <label className="flex cursor-pointer items-center py-4 pr-1 pl-3">
       <input
         type="checkbox"
-        className="size-5"
+        className="size-5 accent-blue-700 lg:size-4"
         checked={selecao.marcados.has(id)}
         onChange={() => selecao.alternar(id)}
         aria-label={`Marcar ${rotulo}`}

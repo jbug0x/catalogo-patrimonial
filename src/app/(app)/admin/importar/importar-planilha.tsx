@@ -116,15 +116,15 @@ export function ImportarPlanilha({ cadastros }: { cadastros: Cadastros }) {
   );
 
   return (
-    <div ref={topo} className="scroll-mt-20 space-y-4">
-      <ol className="flex flex-wrap gap-x-5 gap-y-1 text-sm">
+    <div ref={topo} className="scroll-mt-20 space-y-2">
+      <ol className="grid grid-cols-3 gap-2 text-sm">
         {PASSOS.map((nome, i) => (
           <li
             key={nome}
             aria-current={i === passo ? "step" : undefined}
-            className={i === passo ? "font-semibold text-blue-800" : i < passo ? "text-slate-700" : "text-slate-400"}
+            className={cx("border-t-2 pt-2 pb-1", i === passo ? "border-blue-700 font-medium text-slate-900" : i < passo ? "border-slate-400" : "border-slate-200 text-slate-600")}
           >
-            {i + 1}. {nome}
+            {nome}
           </li>
         ))}
       </ol>
@@ -140,7 +140,7 @@ export function ImportarPlanilha({ cadastros }: { cadastros: Cadastros }) {
             accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
             disabled={ocupado}
             onChange={(e) => escolherArquivo(e.target.files?.[0] ?? null)}
-            className="block w-full text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-blue-50 file:px-3 file:py-2 file:font-medium file:text-blue-800"
+            className="block w-full text-sm file:mr-3 file:rounded-lg file:border file:border-solid file:border-slate-300 file:bg-superficie file:px-4 file:py-2 file:font-semibold file:text-slate-800"
           />
           <p className="mt-2 text-xs text-slate-600">Nada é gravado antes de você conferir e confirmar no fim.</p>
           {ocupado && tarefa === "abrindo" && <p className="mt-3 text-sm text-slate-600">Procurando as tabelas…</p>}
@@ -156,7 +156,7 @@ export function ImportarPlanilha({ cadastros }: { cadastros: Cadastros }) {
           {aberto.abas.map((a) => (
             <Cartao key={a.aba} className="space-y-3">
               <div className="flex flex-wrap items-center gap-2">
-                <h2 className="font-bold text-slate-900">{a.aba}</h2>
+                <h2 className="text-sm font-semibold text-slate-900">{a.aba}</h2>
                 {a.oculta && <Selo>Aba oculta</Selo>}
                 {a.tabelas.length > 1 && <Selo cor="azul">{a.tabelas.length} tabelas</Selo>}
               </div>

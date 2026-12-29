@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useId, useRef, useState } from "react";
-import { Campo, Input, Select } from "@/components/ui";
+import { Campo, cx, Input, Select } from "@/components/ui";
 import { descreverFormato, exemploDeNumero, type FormatoNumero } from "@/lib/regras";
 
 type Opcao = { id: string; nome: string };
@@ -40,7 +40,7 @@ export function CamposFormato({ origens, formato }: { origens: Opcao[]; formato?
       <Campo rotulo="Nome" htmlFor={`${id}-nome`}>
         <Input id={`${id}-nome`} name="nome" defaultValue={formato?.nome} placeholder="Ex.: Plaqueta atual" maxLength={60} required />
       </Campo>
-      <div className="grid grid-cols-2 items-start gap-4 sm:grid-cols-4">
+      <div className="grid grid-cols-2 items-start gap-4">
         <Campo rotulo="Começa com" htmlFor={`${id}-prefixo`} dica="Em branco se varia.">
           <Input id={`${id}-prefixo`} name="prefixo" defaultValue={formato?.prefixo} maxLength={20} autoComplete="off" />
         </Campo>
@@ -87,7 +87,7 @@ export function CamposFormato({ origens, formato }: { origens: Opcao[]; formato?
           </Select>
         </Campo>
       </div>
-      {previa && <p className="text-sm break-all text-slate-700">{previa}</p>}
+      <p className={cx("text-sm break-all", previa ? "text-slate-900" : "text-slate-600")}>{previa ?? "Preencha a quantidade para ver um exemplo de como fica."}</p>
     </div>
   );
 }
