@@ -4,14 +4,34 @@ Para servidores sem acesso à internet: as imagens são montadas numa máquina c
 
 ## Primeira instalação
 
-Copie esta pasta para `<pasta do sistema>`, no servidor, e rode `./instalar.sh <pasta com as imagens, o banco e as fotos>`. Ele gera as senhas no `.env` e para se já houver instalação.
+Numa máquina com internet e Docker, na raiz do projeto (escolha um nome para a versão, como a data):
+
+```bash
+V=2026-01-31
+docker build --target app -t patrimonio-app:$V .
+docker build --target ferramentas -t patrimonio-ferramentas:$V .
+docker pull postgres:17-alpine
+docker save patrimonio-app:$V patrimonio-ferramentas:$V postgres:17-alpine | gzip -1 > imagens.tar.gz
+```
+
+Copie o `imagens.tar.gz` para uma pasta temporária do servidor, e esta pasta (`infra/servidor`) para `<pasta do sistema>`. No servidor:
+
+```bash
+cd <pasta do sistema>
+bash instalar.sh <pasta temporária> 2026-01-31
+docker compose run --rm migrar pnpm admin:criar <login> "<Nome>" <senha>
+```
+
+O `instalar.sh` gera as senhas no `.env` e para, sem mexer em nada, se já houver instalação. Para trazer os dados de outra instalação, ponha também o `banco.dump` e o `fotos.tar` na pasta temporária; nesse caso não precisa criar o administrador.
+
+Abra `http://<servidor>:3000`. Para usar um endereço sem a porta, veja [Endereço próprio](../../README.md#endereço-próprio).
 
 ## Versão nova
 
 Na máquina de desenvolvimento, na raiz do projeto (troque a versão):
 
 ```bash
-V=2026-12-23
+V=2026-02-15
 docker build --target app -t patrimonio-app:$V .
 docker build --target ferramentas -t patrimonio-ferramentas:$V .
 docker save patrimonio-app:$V patrimonio-ferramentas:$V | gzip -1 > imagens.tar.gz
@@ -24,7 +44,7 @@ No servidor:
 cd <pasta do sistema>
 ./backup.sh
 gunzip -c <pasta temporária>/imagens.tar.gz | docker load
-sed -i "s/^VERSAO=.*/VERSAO=2026-12-23/" .env
+sed -i "s/^VERSAO=.*/VERSAO=2026-02-15/" .env
 docker compose up -d --no-build --pull never
 ```
 

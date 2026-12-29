@@ -13,6 +13,7 @@ const ATALHOS = [
   { href: "/admin/cadastros?tipo=origens", titulo: "Origens", texto: "De quem é o bem: próprio, cedido…" },
   { href: "/admin/formatos", titulo: "Formatos de número", texto: "Como são os números de patrimônio daqui." },
   { href: "/admin/aparencia", titulo: "Aparência", texto: "Nome, logo e cores da sua instituição." },
+  { href: "/admin/modelos", titulo: "Modelos de configuração", texto: "Salvar, exportar, importar e trocar aparência, origens e formatos." },
   { href: "/admin/usuarios", titulo: "Usuários", texto: "Acesso e perfis (Administrador, Técnico, Consulta)." },
 ];
 

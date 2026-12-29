@@ -190,6 +190,21 @@ export const aparencia = pgTable(
   (t) => [check("aparencia_linha_unica", sql`${t.id} = 1`)],
 );
 
+/** Configurações guardadas (aparência, origens e formatos) para usar, exportar e trocar. */
+export const modelosConfiguracao = pgTable(
+  "modelos_configuracao",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    nome: text("nome").notNull(),
+    // O mesmo conteúdo do arquivo exportado: ver lib/modelos.ts.
+    dados: jsonb("dados").notNull(),
+    criadoPor: uuid("criado_por").references(() => usuarios.id, { onDelete: "set null" }),
+    criadoEm: criadoEm(),
+    atualizadoEm: atualizadoEm(),
+  },
+  (t) => [uniqueIndex("modelos_configuracao_nome_unico").on(sql`lower(${t.nome})`)],
+);
+
 // ---------------------------------------------------------------- importação
 
 export const importacoes = pgTable("importacoes", {

@@ -120,18 +120,26 @@ const tamanho = z.coerce
   .min(1, "A quantidade precisa ser pelo menos 1.")
   .max(MAX_NUMERO, `No máximo ${MAX_NUMERO} caracteres.`);
 
-export const esquemaFormato = z
-  .object({
-    nome: z.string().trim().min(1, "Informe o nome do formato.").max(60, "Nome muito longo."),
-    prefixo: pedaco("Começo"),
-    tamanhoMin: tamanho,
-    tamanhoMax: tamanho,
-    aceitaLetras: z.boolean(),
-    sufixo: pedaco("Final"),
-    origemId: z
-      .string()
-      .transform((v) => v || null)
-      .pipe(z.uuid("Origem inválida.").nullable()),
-  })
-  .refine((f) => f.tamanhoMax >= f.tamanhoMin, "O máximo não pode ser menor que o mínimo.")
-  .refine((f) => f.prefixo.length + f.tamanhoMax + f.sufixo.length <= MAX_NUMERO, `O número inteiro pode ter no máximo ${MAX_NUMERO} caracteres.`);
+/** Campos de um formato mais o que diz a origem: o id dela na tela, o nome no arquivo de modelo. */
+export const esquemaFormatoCom = <T extends z.ZodRawShape>(origem: T) =>
+  z
+    .object({
+      nome: z.string().trim().min(1, "Informe o nome do formato.").max(60, "Nome muito longo."),
+      prefixo: pedaco("Começo"),
+      tamanhoMin: tamanho,
+      tamanhoMax: tamanho,
+      aceitaLetras: z.boolean(),
+      sufixo: pedaco("Final"),
+    })
+    .superRefine((f, ctx) => {
+      if (f.tamanhoMax < f.tamanhoMin) ctx.addIssue("O máximo não pode ser menor que o mínimo.");
+      else if (f.prefixo.length + f.tamanhoMax + f.sufixo.length > MAX_NUMERO) ctx.addIssue(`O número inteiro pode ter no máximo ${MAX_NUMERO} caracteres.`);
+    })
+    .and(z.object(origem));
+
+export const esquemaFormato = esquemaFormatoCom({
+  origemId: z
+    .string()
+    .transform((v) => v || null)
+    .pipe(z.uuid("Origem inválida.").nullable()),
+});

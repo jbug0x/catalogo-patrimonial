@@ -78,6 +78,13 @@
       "when": 1798562208356,
       "tag": "0010_remove_origem_e_formato_fixos",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1798564666712,
+      "tag": "0011_modelos_configuracao",
+      "breakpoints": true
     }
   ]
 }

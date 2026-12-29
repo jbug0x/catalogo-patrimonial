@@ -58,6 +58,8 @@ Bens que já estão no sistema (mesmo patrimônio ou, sem ele, mesma série) fic
 Requisitos: Node 24, pnpm e Docker.
 
 ```bash
+git clone https://github.com/jbug0x/catalogo-patrimonial.git
+cd catalogo-patrimonial
 cp .env.example .env        # troque a senha do Postgres (nos dois lugares) e o SEGREDO_APP
 docker compose up -d db     # sobe só o Postgres, na porta 5433
 pnpm install
@@ -74,12 +76,63 @@ Em desenvolvimento as fotos ficam na pasta `./arquivos` (`ARMAZENAMENTO=local`).
 > Para instalar num servidor sem acesso à internet, siga [infra/servidor/README.md](infra/servidor/README.md).
 
 ```bash
-cp .env.example .env        # senha forte do Postgres, SEGREDO_APP; COOKIE_SEGURO=true se for HTTPS
+git clone https://github.com/jbug0x/catalogo-patrimonial.git
+cd catalogo-patrimonial
+cp .env.example .env        # troque a senha do Postgres e o SEGREDO_APP; veja COOKIE_SEGURO abaixo
 docker compose --profile producao up -d --build
 docker compose --profile producao run --rm migrar pnpm admin:criar <login> "<Nome>" <senha>
 ```
 
-O app fica na porta `APP_PORTA` (3000). Coloque na frente um proxy com HTTPS (Caddy, Nginx) ou um Cloudflare Tunnel. O Postgres só aceita conexões da própria máquina. As migrações rodam sozinhas a cada `up`, antes do app iniciar.
+O app fica em `http://<servidor>:3000` (mude a porta em `APP_PORTA`). O Postgres só aceita conexões da própria máquina. As migrações rodam sozinhas a cada `up`, antes do app iniciar.
+
+**`COOKIE_SEGURO`:** use `true` com HTTPS e `false` com `http://`. Se ficar `true` num endereço `http://`, o login não segura: a pessoa digita a senha certa e volta para a tela de entrada.
+
+### Primeiros passos
+
+Entre com o administrador e, em **Admin**:
+
+1. **Aparência:** nome, logo e cores da instituição.
+2. **Origens** e **Formatos de número:** de quem são os bens e como são os números. Dá para pular: sem formato, qualquer número serve.
+3. **Categorias, setores e locais:** cadastre os seus, ou deixe a importação criar a partir da planilha.
+4. **Usuários:** um login para cada pessoa.
+5. **Importar planilha**, se já houver uma lista dos bens.
+
+Se outra instituição já tem um arquivo de modelo parecido com o que você precisa, comece por **Modelos de configuração**: ele preenche os itens 1 e 2.
+
+### Endereço próprio
+
+Para abrir por um nome, sem a porta, ponha na frente um proxy como o [Caddy](https://caddyserver.com). Exemplo de `Caddyfile` com o sistema no servidor `192.0.2.10`:
+
+```
+# Rede interna, sem HTTPS (COOKIE_SEGURO=false)
+http://patrimonio.exemplo.org {
+	reverse_proxy 192.0.2.10:3000
+}
+```
+
+Com um domínio público que aponte para o Caddy, tire o `http://` do endereço: ele cuida do certificado HTTPS sozinho. Aí use `COOKIE_SEGURO=true`.
+
+No DNS, o nome aponta para a máquina **onde está o Caddy**, que pode não ser a do sistema. A porta 80 (e a 443, com HTTPS) dessa máquina precisa estar livre e liberada no firewall. Não exponha a porta 3000 para a internet.
+
+### Backup
+
+Banco e fotos, para a pasta atual:
+
+```bash
+docker compose exec -T db sh -c 'pg_dump -Fc -U "$POSTGRES_USER" "$POSTGRES_DB"' > banco.dump
+docker compose exec -T app sh -c 'tar -C /app/arquivos -czf - .' > fotos.tar.gz
+```
+
+Agende para rodar todo dia e guarde uma cópia fora do servidor, junto com o `.env`. Com as fotos no R2, só o banco sai daqui. Um script pronto e o passo a passo para restaurar estão em [infra/servidor](infra/servidor/README.md#backup).
+
+### Atualizar
+
+Faça o backup antes:
+
+```bash
+git pull
+docker compose --profile producao up -d --build
+```
 
 ### Produção e testes na mesma máquina
 
@@ -127,11 +180,14 @@ src/
   app/(app)/
     bens/               listagem, novo, [id] (ficha), [id]/editar, [id]/mover
     admin/importar/     prévia, confirmação e relatório da importação
-    admin/cadastros/    setores, locais e categorias
+    admin/cadastros/    setores, locais, categorias e origens
+    admin/formatos/     formatos de número
+    admin/modelos/      salvar, exportar, importar e trocar a configuração
     admin/aparencia/    nome, logo e cores da instituição
     admin/usuarios/     usuários e perfis
   db/schema.ts          tabelas
-  lib/patrimonio.ts     formatos de número
+  lib/patrimonio.ts     limpeza e separação dos números
+  lib/regras.ts         origens e formatos de número (regras puras, testadas)
   lib/pendencias.ts     regras de pendência (puras, testadas)
   lib/importacao/       leitura da planilha, detecção de tabelas, campos, plano e gravação
   lib/auditoria.ts      registro de auditoria
@@ -150,6 +206,14 @@ Em **Admin > Aparência**, sem mexer no código:
 
 A tela mostra uma prévia antes de salvar. Vale para todos os usuários, para a tela de login, o ícone da aba e o Excel do Resumo.
 
+Em **Admin > Modelos de configuração**, guarde a aparência (com a logo), as origens e os formatos como um modelo:
+
+- **Salvar** a configuração em uso com um nome e ter vários modelos na lista.
+- **Exportar** um modelo como arquivo `.json` e **importar** em outra instalação. Importar só põe o modelo na lista.
+- **Usar** um modelo: a tela mostra antes tudo o que muda e como ficam as pendências. Nenhum bem é alterado; origem que não está no modelo é removida ou, se algum bem a usa, só desativada. A configuração de antes fica guardada como "Configuração anterior", para poder voltar.
+
+O arquivo não leva bens, setores, locais, categorias, usuários nem senhas.
+
 Em **Admin > Origens**, diga de quem podem ser os bens (próprio, cedido por outra instituição…), qual já vem escolhida e quais não cobram número de série.
 
 Em **Admin > Formatos de número**, diga como são os números de patrimônio: com o que começam, quantos dígitos têm e com o que terminam. Por exemplo, "começa com `77`, depois 12 dígitos". Um formato pode valer para todos os bens ou só para os de uma origem. A tela tem um campo para testar números. Mudar um formato reavalia na hora os bens já cadastrados.
@@ -158,9 +222,13 @@ No código, as telas usam só as cores de `src/app/globals.css` (`blue` é a cor
 
 ## Próximas fases
 
-2. Vistoria pelo celular com leitura de QR/código de barras.
-3. Etiquetas QR em PDF.
-4. Tela de auditoria, Docker revisado, backup e atualização.
+- Vistoria pelo celular com leitura de QR/código de barras.
+- Etiquetas QR em PDF.
+- Tela de auditoria.
+
+## Contribuir
+
+Veja [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Licença
 

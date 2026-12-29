@@ -161,3 +161,6 @@ vite.config.ts.timestamp-*
 
 # Planilhas e dados reais (nunca commitar)
 /dados
+
+# Testes que dependem de arquivos de /dados
+/tests/locais
