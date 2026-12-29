@@ -12,13 +12,15 @@ import {
   importacaoLinhas,
   locais,
   movimentacoes,
+  origens,
   setores,
   usuarios,
   type Conservacao,
-  type OrigemBem,
   type StatusBem,
 } from "@/db/schema";
 import { rotuloDoBem } from "./pendencias-bd";
+import { conferirNumero } from "./regras";
+import { lerRegras } from "./regras-bd";
 import type { LinhaResumo } from "./resumo";
 
 export type FiltrosBens = {
@@ -29,7 +31,7 @@ export type FiltrosBens = {
   localId?: string;
   setorId?: string;
   status?: StatusBem;
-  origem?: OrigemBem;
+  origemId?: string;
   conservacao?: Conservacao | "sem";
   /** Só estes bens (ex.: os que têm pendência). */
   ids?: string[];
@@ -38,7 +40,6 @@ export type FiltrosBens = {
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const STATUS_VALIDOS = ["ativo", "guardado", "em_manutencao", "emprestado", "para_baixa", "baixado"];
 const CONSERVACOES_VALIDAS = ["otimo", "bom", "regular", "ruim", "inservivel", "sem"];
-const ORIGENS_VALIDAS = ["procon", "sebrae", "outro"];
 
 /** Lê os filtros da URL, descartando valores inválidos. */
 export function lerFiltros(sp: Record<string, string | string[] | undefined>) {
@@ -53,7 +54,7 @@ export function lerFiltros(sp: Record<string, string | string[] | undefined>) {
     local: idOuSem(um("local")) ?? "",
     setor: idOuSem(um("setor")) ?? "",
     status: STATUS_VALIDOS.includes(um("status")) ? um("status") : "",
-    origem: ORIGENS_VALIDAS.includes(um("origem")) ? um("origem") : "",
+    origem: UUID.test(um("origem")) ? um("origem") : "",
     conservacao: CONSERVACOES_VALIDAS.includes(um("conservacao")) ? um("conservacao") : "",
     pendentes: um("pendentes") === "1" ? "1" : "",
   };
@@ -63,7 +64,7 @@ export function lerFiltros(sp: Record<string, string | string[] | undefined>) {
     localId: parametros.local || undefined,
     setorId: parametros.setor || undefined,
     status: (parametros.status || undefined) as StatusBem | undefined,
-    origem: (parametros.origem || undefined) as OrigemBem | undefined,
+    origemId: parametros.origem || undefined,
     conservacao: (parametros.conservacao || undefined) as FiltrosBens["conservacao"],
   };
   return { filtros, parametros };
@@ -100,7 +101,7 @@ function condicoes(f: FiltrosBens): SQL | undefined {
   if (f.localId) lista.push(f.localId === "sem" ? isNull(bens.localId) : eq(bens.localId, f.localId));
   if (f.setorId) lista.push(f.setorId === "sem" ? isNull(bens.setorId) : eq(bens.setorId, f.setorId));
   if (f.status) lista.push(eq(bens.status, f.status));
-  if (f.origem) lista.push(eq(bens.origem, f.origem));
+  if (f.origemId) lista.push(eq(bens.origemId, f.origemId));
   if (f.conservacao) lista.push(f.conservacao === "sem" ? isNull(bens.conservacao) : eq(bens.conservacao, f.conservacao));
   if (f.ids) lista.push(inArray(bens.id, f.ids));
   return and(...lista);
@@ -120,7 +121,8 @@ export async function listarBens(f: FiltrosBens, pagina: number) {
         codigo: bens.codigo,
         descricao: bens.descricao,
         status: bens.status,
-        origem: bens.origem,
+        // Só a que foge do comum aparece na lista.
+        outraOrigem: sql<string | null>`case when not ${origens.padrao} then ${origens.nome} end`,
         categoria: categorias.nome,
         local: locais.nome,
         setor: setores.nome,
@@ -131,6 +133,7 @@ export async function listarBens(f: FiltrosBens, pagina: number) {
           where ${fotosBem.bemId} = ${bens.id} order by ${fotosBem.criadoEm} limit 1)`,
       })
       .from(bens)
+      .innerJoin(origens, eq(origens.id, bens.origemId))
       .leftJoin(categorias, eq(categorias.id, bens.categoriaId))
       .leftJoin(locais, eq(locais.id, bens.localId))
       .leftJoin(setores, eq(setores.id, bens.setorId))
@@ -145,6 +148,7 @@ export async function listarBens(f: FiltrosBens, pagina: number) {
     db
       .select({ total: count() })
       .from(bens)
+      .innerJoin(origens, eq(origens.id, bens.origemId))
       .leftJoin(categorias, eq(categorias.id, bens.categoriaId))
       .leftJoin(locais, eq(locais.id, bens.localId))
       .leftJoin(setores, eq(setores.id, bens.setorId))
@@ -190,7 +194,7 @@ export async function linhasDoResumo(f: FiltrosBens): Promise<LinhaResumo[]> {
       local: locais.nome,
       conservacao: bens.conservacao,
       status: bens.status,
-      origem: bens.origem,
+      origem: origens.nome,
       observacao: bens.observacao,
       nomeRede: computadores.nomeRede,
       licenca: computadores.licenca,
@@ -201,6 +205,7 @@ export async function linhasDoResumo(f: FiltrosBens): Promise<LinhaResumo[]> {
       monitorSemPatrimonio: sql<boolean>`coalesce(${computadores.monitorSemPatrimonio}, false)`,
     })
     .from(bens)
+    .innerJoin(origens, eq(origens.id, bens.origemId))
     .leftJoin(categorias, eq(categorias.id, bens.categoriaId))
     .leftJoin(locais, eq(locais.id, bens.localId))
     .leftJoin(setores, eq(setores.id, bens.setorId))
@@ -209,7 +214,7 @@ export async function linhasDoResumo(f: FiltrosBens): Promise<LinhaResumo[]> {
     .orderBy(asc(bens.codigo));
 }
 
-/** Setores, locais e categorias para menus e filtros. */
+/** Setores, locais, categorias e origens para menus e filtros. */
 export async function opcoesDeCadastro(apenasAtivos = true) {
   const ordem = <T extends { nome: string }>(l: T[]) =>
     l.sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR", { numeric: true }));
@@ -218,15 +223,16 @@ export async function opcoesDeCadastro(apenasAtivos = true) {
       .select({ id: t.id, nome: t.nome, ativo: t.ativo })
       .from(t)
       .where(apenasAtivos ? eq(t.ativo, true) : undefined);
-  const [s, l, c] = await Promise.all([
+  const [s, l, c, { origens: o }] = await Promise.all([
     sel(setores),
     sel(locais),
     db
       .select({ id: categorias.id, nome: categorias.nome, ativo: categorias.ativo, tipo: categorias.tipo })
       .from(categorias)
       .where(apenasAtivos ? eq(categorias.ativo, true) : undefined),
+    lerRegras(db),
   ]);
-  return { setores: ordem(s), locais: ordem(l), categorias: ordem(c) };
+  return { setores: ordem(s), locais: ordem(l), categorias: ordem(c), origens: o.filter((x) => x.ativo || !apenasAtivos) };
 }
 
 export async function obterBem(id: string) {
@@ -243,7 +249,8 @@ export async function obterBem(id: string) {
       modelo: bens.modelo,
       numSerie: bens.numSerie,
       semPatrimonio: bens.semPatrimonio,
-      origem: bens.origem,
+      origemId: bens.origemId,
+      origem: origens.nome,
       conservacao: bens.conservacao,
       status: bens.status,
       localId: bens.localId,
@@ -257,6 +264,7 @@ export async function obterBem(id: string) {
       criadoPor: criador.nome,
     })
     .from(bens)
+    .innerJoin(origens, eq(origens.id, bens.origemId))
     .leftJoin(categorias, eq(categorias.id, bens.categoriaId))
     .leftJoin(locais, eq(locais.id, bens.localId))
     .leftJoin(setores, eq(setores.id, bens.setorId))
@@ -271,9 +279,9 @@ export async function obterBem(id: string) {
   const monitor = aliasedTable(bens, "monitor");
   const pc = aliasedTable(computadores, "pc");
 
-  const [numeros, computador, fotos, movs, eventos, origemPlanilha] = await Promise.all([
+  const [numeros, computador, fotos, movs, eventos, origemPlanilha, regras] = await Promise.all([
     db
-      .select({ numero: bemNumeros.numero, tipo: bemNumeros.tipo, formato: bemNumeros.formato })
+      .select({ numero: bemNumeros.numero, tipo: bemNumeros.tipo })
       .from(bemNumeros)
       .where(eq(bemNumeros.bemId, id))
       .orderBy(asc(bemNumeros.tipo), asc(bemNumeros.criadoEm)),
@@ -320,6 +328,7 @@ export async function obterBem(id: string) {
       .select({ aba: importacaoLinhas.aba, linha: importacaoLinhas.linha, dados: importacaoLinhas.dados, observacoes: importacaoLinhas.observacoes })
       .from(importacaoLinhas)
       .where(eq(importacaoLinhas.bemId, id)),
+    lerRegras(db),
   ]);
 
   // Monitores deste computador, e computadores que usam este bem como monitor.
@@ -348,7 +357,7 @@ export async function obterBem(id: string) {
 
   return {
     ...bem,
-    numeros,
+    numeros: numeros.map((n) => ({ ...n, ...conferirNumero(n.numero, bem.origemId, regras.formatos) })),
     // Categoria que virou "computador" depois do cadastro: ainda não há linha própria.
     computador: computador[0]
       ? { ...computador[0], monitores }

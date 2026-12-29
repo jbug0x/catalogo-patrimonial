@@ -1,6 +1,6 @@
 // Rótulos, cores e validação dos bens. Sem dependências de servidor.
 import { z } from "zod";
-import type { Conservacao, OrigemBem, StatusBem, TipoCategoria } from "@/db/schema";
+import type { Conservacao, StatusBem, TipoCategoria } from "@/db/schema";
 
 type Cor = "verde" | "azul" | "cinza" | "vermelho" | "amarelo";
 
@@ -21,16 +21,9 @@ export const CONSERVACOES: { valor: Conservacao; rotulo: string }[] = [
   { valor: "inservivel", rotulo: "Inservível" },
 ];
 
-export const ORIGENS: { valor: OrigemBem; rotulo: string }[] = [
-  { valor: "procon", rotulo: "Procon" },
-  { valor: "sebrae", rotulo: "Sebrae (cedido)" },
-  { valor: "outro", rotulo: "Outro" },
-];
-
 export const rotuloStatus = (s: StatusBem) => STATUS.find((x) => x.valor === s)!;
 export const rotuloConservacao = (c: Conservacao | null) =>
   c ? (CONSERVACOES.find((x) => x.valor === c)?.rotulo ?? c) : null;
-export const rotuloOrigem = (o: OrigemBem) => ORIGENS.find((x) => x.valor === o)?.rotulo ?? o;
 
 export const MAX_FOTOS = 8;
 
@@ -103,7 +96,7 @@ export const esquemaBem = z.object({
   marca: textoOpcional(80, "Marca"),
   modelo: textoOpcional(80, "Modelo"),
   numSerie: textoOpcional(120, "Número de série"),
-  origem: z.enum(["procon", "sebrae", "outro"], "Escolha a origem."),
+  origemId: z.uuid("Escolha a origem."),
   conservacao: z
     .string()
     .transform((v) => v || null)

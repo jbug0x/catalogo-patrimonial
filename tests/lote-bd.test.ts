@@ -4,12 +4,15 @@ import { afterAll, beforeAll, beforeEach, describe, expect, inject, it } from "v
 import { criarBd } from "@/db/conexao";
 import { auditoria, bemNumeros, bens, categorias, computadores, computadorMonitores, locais, movimentacoes, setores, usuarios } from "@/db/schema";
 import { aplicarLote, ErroLote, type MudancasLote } from "@/lib/lote";
+import { origemPadrao } from "@/lib/regras";
+import { lerRegras } from "@/lib/regras-bd";
 
 const url = inject("urlBancoTeste");
 
 describe.skipIf(!url)("preenchimento em lote", () => {
   const { bd, conexao } = url ? criarBd(url, 2) : ({} as ReturnType<typeof criarBd>);
   const n = Date.now();
+  let origemId: string;
   let usuarioId: string, catPc: string, catGeral: string, l1: string, l2: string, s1: string;
   let vazio: string, cheio: string, pc: string, pcComMonitor: string;
   const nada: MudancasLote = { localId: null, setorId: null, conservacao: null, status: null, temMonitor: null, semPatrimonio: false, motivo: "Lote", soVazios: true };
@@ -22,6 +25,7 @@ describe.skipIf(!url)("preenchimento em lote", () => {
   const limparBens = () => bd.delete(bens).where(inArray(bens.categoriaId, [catPc, catGeral]));
 
   beforeAll(async () => {
+    origemId = origemPadrao((await lerRegras(bd)).origens).id;
     const id = async (q: Promise<{ id: string }[]>) => (await q)[0].id;
     usuarioId = await id(bd.insert(usuarios).values({ nome: "Lote", login: `lote-${n}`, senhaHash: "x" }).returning({ id: usuarios.id }));
     catPc = await id(bd.insert(categorias).values({ nome: `pc ${n}`, tipo: "computador" }).returning({ id: categorias.id }));
@@ -33,7 +37,7 @@ describe.skipIf(!url)("preenchimento em lote", () => {
   beforeEach(async () => {
     await limparBens();
     const novo = async (v: Partial<typeof bens.$inferInsert>) =>
-      (await bd.insert(bens).values({ descricao: "x", origem: "procon", categoriaId: catGeral, ...v }).returning({ id: bens.id }))[0].id;
+      (await bd.insert(bens).values({ descricao: "x", origemId, categoriaId: catGeral, ...v }).returning({ id: bens.id }))[0].id;
     vazio = await novo({});
     cheio = await novo({ localId: l1, conservacao: "ruim" });
     pc = await novo({ categoriaId: catPc });
@@ -111,8 +115,8 @@ describe.skipIf(!url)("preenchimento em lote", () => {
   });
 
   it("sem patrimônio: marca só quem está sem número, com histórico", async () => {
-    await bd.insert(bemNumeros).values({ bemId: cheio, numero: "009901", tipo: "principal", formato: "antigo" });
-    await bd.insert(bemNumeros).values({ bemId: pc, numero: "009902", tipo: "secundario", formato: "antigo" });
+    await bd.insert(bemNumeros).values({ bemId: cheio, numero: "009901", tipo: "principal" });
+    await bd.insert(bemNumeros).values({ bemId: pc, numero: "009902", tipo: "secundario" });
     expect(await aplicar([vazio, cheio, pc], { semPatrimonio: true, soVazios: false })).toEqual({ alterados: 2, iguais: 1 });
     expect((await ler(vazio)).semPatrimonio).toBe(true);
     expect((await ler(pc)).semPatrimonio).toBe(true);

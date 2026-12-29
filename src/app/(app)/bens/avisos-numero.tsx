@@ -2,9 +2,8 @@
 
 import { useEffect, useState, type ReactNode } from "react";
 import { cx } from "@/components/ui";
-import type { OrigemBem } from "@/db/schema";
-import { conferirFormato } from "@/lib/patrimonio";
 import type { BemComNumero, ResultadoBusca } from "@/lib/busca-numero";
+import { conferirNumero, type Conferencia, type FormatoNumero } from "@/lib/regras";
 
 const MINIMO = 3;
 
@@ -107,19 +106,33 @@ export function AvisoPatrimonio({ valor, ignorar, ehMonitor }: { valor: string; 
   );
 }
 
+export const textoForaDoPadrao = (c: Conferencia) => (c.detalhe ? `Fora do padrão: ${c.detalhe}` : "Fora do padrão");
+
 /** Formato de um número dos campos que aceitam vários. Só avisa: dá para salvar do mesmo jeito. */
-export function AvisoFormato({ valor, origem, aoCorrigir }: { valor: string; origem: OrigemBem; aoCorrigir: (numero: string) => void }) {
-  const { ok, texto, sugestao } = conferirFormato(valor, origem);
+export function AvisoFormato({
+  valor,
+  origemId,
+  formatos,
+  aoCorrigir,
+}: {
+  valor: string;
+  origemId: string;
+  formatos: FormatoNumero[];
+  aoCorrigir: (numero: string) => void;
+}) {
+  const conferencia = conferirNumero(valor, origemId, formatos);
+  const { ok, formato, sugestao } = conferencia;
   if (ok) {
+    if (!formato) return null;
     return (
       <p className="text-xs break-all text-slate-600">
-        {valor}: {texto}
+        {valor}: {formato}
       </p>
     );
   }
   return (
     <Caixa cor="alerta">
-      {valor}: {texto}.
+      {valor}: {textoForaDoPadrao(conferencia)}.
       {sugestao && (
         <button type="button" onClick={() => aoCorrigir(sugestao)} className="ml-1 font-medium underline">
           Usar {sugestao}

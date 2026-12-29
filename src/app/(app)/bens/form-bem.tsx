@@ -2,13 +2,13 @@
 
 import { useEffect, useRef, useState, useTransition } from "react";
 import { Campo, Cartao, classesBotao, cx, Input, Select, Textarea } from "@/components/ui";
-import type { OrigemBem, TipoCategoria } from "@/db/schema";
-import { CONSERVACOES, MAX_FOTOS, ORIGENS, separarDigitados, STATUS, type DadosBem } from "@/lib/bens";
+import type { TipoCategoria } from "@/db/schema";
+import { CONSERVACOES, MAX_FOTOS, separarDigitados, STATUS, type DadosBem } from "@/lib/bens";
 import { prepararImagem } from "@/lib/imagem";
-import { classificarNumero, FORMATOS } from "@/lib/patrimonio";
-import { cobraSerie, ehMonitorSemNumero } from "@/lib/pendencias";
+import { ehMonitorSemNumero } from "@/lib/pendencias";
+import { cobraSerie, conferirNumero, origemPadrao, type Regras } from "@/lib/regras";
 import { prepararFotos, salvarBem, type ResultadoSalvar } from "./actions";
-import { AvisoFormato, AvisoMonitor, AvisoPatrimonio } from "./avisos-numero";
+import { AvisoFormato, AvisoMonitor, AvisoPatrimonio, textoForaDoPadrao } from "./avisos-numero";
 
 type FotoNoForm =
   | { tipo: "salva"; chave: string; chaveMiniatura: string; preview: string }
@@ -37,7 +37,7 @@ export type BemParaEdicao = {
   marca: string | null;
   modelo: string | null;
   numSerie: string | null;
-  origem: OrigemBem;
+  origemId: string;
   conservacao: DadosBem["conservacao"] | null;
   status: DadosBem["status"];
   observacao: string | null;
@@ -59,6 +59,7 @@ export function FormBem({
   locais,
   setores,
   licencas,
+  regras,
   bem,
   inicial,
   voltar,
@@ -67,13 +68,15 @@ export function FormBem({
   locais: Opcao[];
   setores: Opcao[];
   licencas: string[];
+  /** Origens que podem ser escolhidas e formatos aceitos nos números. */
+  regras: Regras;
   bem?: BemParaEdicao;
   inicial?: InicialBem;
   /** Lista de Bens ou aba de Pendências de onde se veio. */
   voltar?: string;
 }) {
   const [categoriaId, setCategoriaId] = useState(bem?.categoriaId ?? inicial?.categoriaId ?? "");
-  const [origem, setOrigem] = useState<OrigemBem>(bem?.origem ?? "procon");
+  const [origemId, setOrigemId] = useState(() => bem?.origemId ?? origemPadrao(regras.origens).id);
   const [principal, setPrincipal] = useState(bem?.numeroPrincipal ?? inicial?.numeroPrincipal ?? "");
   const [semPatrimonio, setSemPatrimonio] = useState(bem?.semPatrimonio ?? inicial?.semPatrimonio ?? false);
   const [localId, setLocalId] = useState(inicial?.localId ?? "");
@@ -113,7 +116,7 @@ export function FormBem({
 
   const tipo = categorias.find((c) => c.id === categoriaId)?.tipo;
   const ehPc = tipo === "computador";
-  const formato = principal.trim() && !semPatrimonio ? classificarNumero(principal.trim(), origem) : null;
+  const conferencia = principal.trim() && !semPatrimonio ? conferirNumero(principal.trim(), origemId, regras.formatos) : null;
   // O próprio bem (e o computador do monitor que está sendo cadastrado) não é conflito.
   const ignorar = [bem?.id, inicial?.monitorDe?.computadorId].filter((x): x is string => !!x);
   const ocupado = fase !== "ocioso";
@@ -182,7 +185,7 @@ export function FormBem({
       marca: txt("marca"),
       modelo: txt("modelo"),
       numSerie: txt("numSerie"),
-      origem,
+      origemId,
       conservacao: txt("conservacao") as DadosBem["conservacao"],
       status: txt("status") as DadosBem["status"],
       localId: bem ? "" : localId,
@@ -219,8 +222,10 @@ export function FormBem({
             dica={
               semPatrimonio
                 ? "O bem fica identificado pelo código interno, sem pendência."
-                : formato
-                  ? FORMATOS[formato]
+                : conferencia
+                  ? conferencia.ok
+                    ? (conferencia.formato ?? undefined)
+                    : textoForaDoPadrao(conferencia)
                   : "Se não souber agora, deixe em branco: fica pendente."
             }
           >
@@ -234,7 +239,7 @@ export function FormBem({
               inputMode="text"
               autoFocus={!bem}
               maxLength={40}
-              className={formato === "fora_padrao" ? "border-amber-500" : undefined}
+              className={conferencia && !conferencia.ok ? "border-amber-500" : undefined}
             />
             <label className="flex cursor-pointer items-center gap-2 py-1 text-sm text-slate-700">
               <input
@@ -260,7 +265,8 @@ export function FormBem({
                 <AvisoFormato
                   key={i}
                   valor={valor}
-                  origem={origem}
+                  origemId={origemId}
+                  formatos={regras.formatos}
                   aoCorrigir={(numero) => setSecundarios(trocarNumero(secundarios, valor, numero))}
                 />
               ))}
@@ -281,7 +287,7 @@ export function FormBem({
               ))}
             </Select>
           </Campo>
-          <Campo rotulo="Nº de série" pendente={cobraSerie(origem) && (ehPc || tipo === "monitor")} htmlFor="numSerie">
+          <Campo rotulo="Nº de série" pendente={cobraSerie(regras.origens, origemId) && (ehPc || tipo === "monitor")} htmlFor="numSerie">
             <Input id="numSerie" name="numSerie" defaultValue={bem?.numSerie ?? ""} autoComplete="off" autoCapitalize="characters" maxLength={120} />
           </Campo>
           <Campo rotulo="Marca" htmlFor="marca">
@@ -293,10 +299,10 @@ export function FormBem({
         </div>
         <div className="grid gap-4 sm:grid-cols-3">
           <Campo rotulo="Origem *" htmlFor="origem">
-            <Select id="origem" value={origem} onChange={(e) => setOrigem(e.target.value as OrigemBem)}>
-              {ORIGENS.map((o) => (
-                <option key={o.valor} value={o.valor}>
-                  {o.rotulo}
+            <Select id="origem" value={origemId} onChange={(e) => setOrigemId(e.target.value)}>
+              {regras.origens.map((o) => (
+                <option key={o.id} value={o.id}>
+                  {o.nome}
                 </option>
               ))}
             </Select>
@@ -394,7 +400,7 @@ export function FormBem({
                       <div key={i} className="space-y-1">
                         {/* O código interno e o "X" (tem, mas não se sabe o número) não são patrimônio. */}
                         {!/^BEM-\d+$/i.test(valor) && !ehMonitorSemNumero(valor) && (
-                          <AvisoFormato valor={valor} origem={origem} aoCorrigir={trocar} />
+                          <AvisoFormato valor={valor} origemId={origemId} formatos={regras.formatos} aoCorrigir={trocar} />
                         )}
                         <AvisoMonitor valor={valor} numeroDoPc={semPatrimonio ? "" : principal} ignorar={ignorar} aoEscolher={trocar} />
                       </div>

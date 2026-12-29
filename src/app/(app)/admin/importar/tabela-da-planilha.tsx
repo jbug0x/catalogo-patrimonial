@@ -5,7 +5,7 @@ import { Campo, cx, Input, Selo } from "@/components/ui";
 import { CAMPOS, letraDaColuna, type Campo as CampoBem, type ConfigTabela } from "@/lib/importacao/campos";
 import type { TabelaDetectada } from "@/lib/importacao/tabelas";
 
-export type Cadastros = { categorias: string[]; setores: string[]; locais: string[] };
+export type Cadastros = { categorias: string[]; setores: string[]; locais: string[]; origens: { id: string; nome: string }[] };
 
 const FIXOS = [
   { campo: "categoria", rotulo: "Categoria", lista: "categorias" },
@@ -173,13 +173,15 @@ export function TabelaDaPlanilha({
               <Campo rotulo="Origem dos bens" htmlFor={`${id}-origem`}>
                 <select
                   id={`${id}-origem`}
-                  value={config.origem}
-                  onChange={(e) => aoMudar({ ...config, origem: e.target.value as ConfigTabela["origem"] })}
+                  value={config.origemId}
+                  onChange={(e) => aoMudar({ ...config, origemId: e.target.value })}
                   className="block w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 pr-8 text-base"
                 >
-                  <option value="procon">Procon</option>
-                  <option value="sebrae">Sebrae</option>
-                  <option value="outro">Outro</option>
+                  {cadastros.origens.map((o) => (
+                    <option key={o.id} value={o.id}>
+                      {o.nome}
+                    </option>
+                  ))}
                 </select>
               </Campo>
             </div>

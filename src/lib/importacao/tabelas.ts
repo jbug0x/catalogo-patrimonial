@@ -2,6 +2,7 @@
 // sugere o que é cada coluna. Tudo é só sugestão: a pessoa confere e muda no painel.
 import { normalizarTexto } from "../patrimonio";
 import { CAMPOS_MULTIPLOS, idTabela, letraDaColuna, sugerirCampo, type Campo, type ConfigTabela } from "./campos";
+import { origemPadrao, type Origem } from "../regras";
 import type { Grade } from "./planilha";
 
 export type ColunaDetectada = { indice: number; letra: string; titulo: string; preenchidas: number };
@@ -24,7 +25,16 @@ type Area = Pick<ConfigTabela, "linhaCabecalho" | "linhaFim" | "colInicio" | "co
 const preenchidas = (g: Grade, linha: number, ini: number, fim: number) =>
   [...(g.linhas.get(linha)?.keys() ?? [])].filter((c) => c >= ini && c <= fim).length;
 
-function montar(g: Grade, area: Area): TabelaDetectada {
+/** Origem citada no nome da aba: "Sala 2 - Cedidos" acha "Cedidos (convênio)". */
+function origemPeloNome(aba: string, origens: Origem[]) {
+  const palavras = (t: string) => ` ${normalizarTexto(t).replace(/[^a-z0-9]+/g, " ").trim()} `;
+  return origens.find((o) => {
+    const nome = palavras(o.nome.replace(/\(.*?\)/g, ""));
+    return o.ativo && nome.trim() && palavras(aba).includes(nome);
+  });
+}
+
+function montar(g: Grade, area: Area, origens: Origem[]): TabelaDetectada {
   const cabecalho = g.linhas.get(area.linhaCabecalho);
   const dados = [...g.linhas].filter(
     ([n]) => n > area.linhaCabecalho && n <= area.linhaFim && preenchidas(g, n, area.colInicio, area.colFim),
@@ -57,7 +67,7 @@ function montar(g: Grade, area: Area): TabelaDetectada {
       local: "",
     },
     categoriaAutomatica: !tem("categoria") && !deComputadores && !deTelas,
-    origem: /sebrae/.test(aba) ? "sebrae" : "procon",
+    origemId: (origemPeloNome(aba, origens) ?? origemPadrao(origens)).id,
   };
   const ehRelatorio = /resumo|pendencia|relatorio/.test(aba) || colunas.some((c) => normalizarTexto(c.titulo) === "problema");
   return {
@@ -84,7 +94,7 @@ function alargar(g: Grade, linha: number, ini: number, fim: number) {
   return [ini, fim];
 }
 
-export function detectarTabelas(g: Grade): TabelaDetectada[] {
+export function detectarTabelas(g: Grade, origens: Origem[]): TabelaDetectada[] {
   const cabecalhos: { linha: number; ini: number; fim: number }[] = [];
   for (const [linha, celulas] of g.linhas) {
     // Grupos de títulos vizinhos. Um título em branco no meio não separa, se a coluna tem dados.
@@ -106,7 +116,7 @@ export function detectarTabelas(g: Grade): TabelaDetectada[] {
   // Nenhum título conhecido: oferece a aba inteira, a partir da primeira linha com duas colunas.
   if (!cabecalhos.length) {
     const primeira = [...g.linhas].find(([, l]) => l.size >= 2);
-    return primeira ? [tabelaNaLinha(g, primeira[0])!] : [];
+    return primeira ? [tabelaNaLinha(g, primeira[0], origens)!] : [];
   }
 
   return cabecalhos.map((h) => {
@@ -120,17 +130,17 @@ export function detectarTabelas(g: Grade): TabelaDetectada[] {
     let linhaFim = proxima ? proxima.linha - 1 : ultimaLinha(g);
     // O título solto da próxima tabela ("Patrimônios 2024") não é um bem desta.
     if (proxima) while (linhaFim > h.linha && preenchidas(g, linhaFim, ini, fim) <= 1) linhaFim--;
-    return montar(g, { linhaCabecalho: h.linha, linhaFim, colInicio: ini, colFim: fim });
+    return montar(g, { linhaCabecalho: h.linha, linhaFim, colInicio: ini, colFim: fim }, origens);
   });
 }
 
 /** Trata a aba como uma tabela só, com os títulos na linha dita pela pessoa. */
-export function tabelaNaLinha(g: Grade, linha: number): TabelaDetectada | null {
+export function tabelaNaLinha(g: Grade, linha: number, origens: Origem[]): TabelaDetectada | null {
   const fim = ultimaLinha(g);
   if (linha >= fim) return null;
   const colunas = [...g.linhas].filter(([n]) => n >= linha).flatMap(([, l]) => [...l.keys()]);
   if (!colunas.length) return null;
   const min = colunas.reduce((a, b) => Math.min(a, b));
   const max = colunas.reduce((a, b) => Math.max(a, b));
-  return montar(g, { linhaCabecalho: linha, linhaFim: fim, colInicio: min, colFim: max });
+  return montar(g, { linhaCabecalho: linha, linhaFim: fim, colInicio: min, colFim: max }, origens);
 }

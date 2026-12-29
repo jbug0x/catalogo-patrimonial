@@ -14,6 +14,7 @@ import { abrirPlanilha, ErroPlanilha } from "../src/lib/importacao/planilha";
 import { detectarTabelas } from "../src/lib/importacao/tabelas";
 import { detectarPendencias, resumirPendencias } from "../src/lib/pendencias";
 import { bensParaPendencias } from "../src/lib/pendencias-bd";
+import { lerRegras } from "../src/lib/regras-bd";
 
 async function main() {
   const args = process.argv.slice(2);
@@ -28,21 +29,23 @@ async function main() {
   const grades = await abrirPlanilha(bytes);
   const { bd, conexao } = criarBd(url, 2);
   try {
-    const [feitas, atuais, cadastradas] = await Promise.all([
+    const [feitas, atuais, cadastradas, regras] = await Promise.all([
       tabelasJaImportadas(bd, hash),
       bensParaPendencias(bd),
       bd.select({ nome: categorias.nome, tipo: categorias.tipo }).from(categorias),
+      lerRegras(bd),
     ]);
-    const tabelas = grades.flatMap(detectarTabelas).filter((t) => t.sugerida && !feitas.has(idTabela(t.config)));
+    const tabelas = grades.flatMap((g) => detectarTabelas(g, regras.origens)).filter((t) => t.sugerida && !feitas.has(idTabela(t.config)));
     if (!tabelas.length) {
       throw new ErroImportacao(feitas.size ? "As tabelas deste arquivo já foram importadas." : "Não reconheci nenhuma tabela de bens.");
     }
     const plano = planejarImportacao(
       grades,
       { tabelas: tabelas.map((t) => t.config), pularExistentes: true },
+      regras,
       existentesDe(atuais, cadastradas),
     );
-    const pendencias = detectarPendencias(bensDoPlanoParaPendencias(plano));
+    const pendencias = detectarPendencias(bensDoPlanoParaPendencias(plano), regras);
 
     console.log(`\nArquivo: ${basename(caminho)}`);
     for (const a of plano.abas) console.log(`  ${a.aba.padEnd(18)} ${String(a.bens).padStart(5)} bens`);

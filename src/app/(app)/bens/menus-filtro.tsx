@@ -1,5 +1,5 @@
 import { Select } from "@/components/ui";
-import { CONSERVACOES, ORIGENS, STATUS } from "@/lib/bens";
+import { CONSERVACOES, STATUS } from "@/lib/bens";
 import type { lerFiltros, opcoesDeCadastro } from "@/lib/consultas-bens";
 
 /** Menus de filtro comuns à lista de bens e ao Resumo. */
@@ -49,9 +49,9 @@ export function MenusFiltro({
       </Select>
       <Select name="origem" defaultValue={parametros.origem} aria-label="Origem">
         <option value="">Todas as origens</option>
-        {ORIGENS.map((o) => (
-          <option key={o.valor} value={o.valor}>
-            {o.rotulo}
+        {opcoes.origens.map((o) => (
+          <option key={o.id} value={o.id}>
+            {o.nome}
           </option>
         ))}
       </Select>

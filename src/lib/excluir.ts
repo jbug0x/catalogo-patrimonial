@@ -11,10 +11,11 @@ import {
   fotosBem,
   locais,
   movimentacoes,
+  origens,
   setores,
 } from "@/db/schema";
 import { registrarAuditoria } from "./auditoria";
-import { rotuloConservacao, rotuloMonitor, rotuloOrigem, rotuloStatus } from "./bens";
+import { rotuloConservacao, rotuloMonitor, rotuloStatus } from "./bens";
 import { ligarMonitor } from "./monitores";
 
 /**
@@ -36,6 +37,7 @@ export async function excluirBem(
     const [categoria] = bem.categoriaId ? await tx.select().from(categorias).where(eq(categorias.id, bem.categoriaId)) : [];
     const [local] = bem.localId ? await tx.select().from(locais).where(eq(locais.id, bem.localId)) : [];
     const [setor] = bem.setorId ? await tx.select().from(setores).where(eq(setores.id, bem.setorId)) : [];
+    const [origem] = await tx.select().from(origens).where(eq(origens.id, bem.origemId));
     const [pc] = await tx.select().from(computadores).where(eq(computadores.bemId, id));
     const numeros = await tx.select({ numero: bemNumeros.numero, tipo: bemNumeros.tipo }).from(bemNumeros).where(eq(bemNumeros.bemId, id));
     const fotos = await tx.select().from(fotosBem).where(eq(fotosBem.bemId, id));
@@ -63,7 +65,7 @@ export async function excluirBem(
         Marca: bem.marca,
         Modelo: bem.modelo,
         "Nº de série": bem.numSerie,
-        Origem: rotuloOrigem(bem.origem),
+        Origem: origem.nome,
         Conservação: rotuloConservacao(bem.conservacao),
         Status: rotuloStatus(bem.status).rotulo,
         Local: local?.nome ?? null,

@@ -18,8 +18,6 @@ import {
 
 export const perfilEnum = pgEnum("perfil", ["administrador", "tecnico", "consulta"]);
 
-export const origemBemEnum = pgEnum("origem_bem", ["procon", "sebrae", "outro"]);
-
 export const conservacaoEnum = pgEnum("conservacao", ["otimo", "bom", "regular", "ruim", "inservivel"]);
 
 export const statusBemEnum = pgEnum("status_bem", [
@@ -32,14 +30,6 @@ export const statusBemEnum = pgEnum("status_bem", [
 ]);
 
 export const tipoNumeroEnum = pgEnum("tipo_numero", ["principal", "secundario"]);
-
-export const formatoNumeroEnum = pgEnum("formato_numero", [
-  "padrao", // 77 + 12 dígitos
-  "sufixo_s", // 009903/S
-  "antigo", // 5 a 7 dígitos: 09904, 009902, 9900001
-  "sebrae", // 4 dígitos, só em bens de origem Sebrae
-  "fora_padrao",
-]);
 
 /**
  * O que muda nas regras e no formulário de cada categoria: bens de tipo "computador" têm
@@ -124,6 +114,51 @@ export const categorias = pgTable(
   (t) => [uniqueIndex("categorias_nome_unico").on(sql`lower(${t.nome})`)],
 );
 
+/** De quem é o bem: da própria instituição, cedido por outra… */
+export const origens = pgTable(
+  "origens",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    nome: text("nome").notNull(),
+    // Computador e monitor desta origem precisam de número de série.
+    cobraSerie: boolean("cobra_serie").notNull().default(true),
+    // A que já vem escolhida no cadastro. Sempre há exatamente uma.
+    padrao: boolean("padrao").notNull().default(false),
+    ativo: boolean("ativo").notNull().default(true),
+    criadoEm: criadoEm(),
+  },
+  (t) => [
+    uniqueIndex("origens_nome_unico").on(sql`lower(${t.nome})`),
+    uniqueIndex("origens_um_padrao").on(t.padrao).where(sql`${t.padrao}`),
+  ],
+);
+
+/**
+ * Formatos aceitos nos números de patrimônio: prefixo + miolo + sufixo. Número que não segue
+ * nenhum vira pendência; sem nenhum formato cadastrado, qualquer número serve.
+ */
+export const formatosNumero = pgTable(
+  "formatos_numero",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    nome: text("nome").notNull(),
+    prefixo: text("prefixo").notNull().default(""),
+    // Quantos caracteres há entre o prefixo e o sufixo.
+    tamanhoMin: integer("tamanho_min").notNull(),
+    tamanhoMax: integer("tamanho_max").notNull(),
+    // false = o miolo só tem dígitos.
+    aceitaLetras: boolean("aceita_letras").notNull().default(false),
+    sufixo: text("sufixo").notNull().default(""),
+    // Vazio = vale para bens de qualquer origem.
+    origemId: uuid("origem_id").references(() => origens.id, { onDelete: "restrict" }),
+    criadoEm: criadoEm(),
+  },
+  (t) => [
+    uniqueIndex("formatos_numero_nome_unico").on(sql`lower(${t.nome})`),
+    check("formatos_numero_tamanho", sql`${t.tamanhoMin} >= 1 and ${t.tamanhoMax} >= ${t.tamanhoMin}`),
+  ],
+);
+
 // ---------------------------------------------------------------- aparência
 
 /**
@@ -188,7 +223,9 @@ export const bens = pgTable(
     // Alguém confirmou que o bem não tem número: deixa de ser pendência.
     semPatrimonio: boolean("sem_patrimonio").notNull().default(false),
     numSerie: text("num_serie"),
-    origem: origemBemEnum("origem").notNull().default("procon"),
+    origemId: uuid("origem_id")
+      .notNull()
+      .references(() => origens.id, { onDelete: "restrict" }),
     conservacao: conservacaoEnum("conservacao"),
     status: statusBemEnum("status").notNull().default("ativo"),
     localId: uuid("local_id").references(() => locais.id, { onDelete: "restrict" }),
@@ -205,6 +242,7 @@ export const bens = pgTable(
     index("bens_local_idx").on(t.localId),
     index("bens_setor_idx").on(t.setorId),
     index("bens_categoria_idx").on(t.categoriaId),
+    index("bens_origem_idx").on(t.origemId),
   ],
 );
 
@@ -222,7 +260,6 @@ export const bemNumeros = pgTable(
       .references(() => bens.id, { onDelete: "cascade" }),
     numero: text("numero").notNull(),
     tipo: tipoNumeroEnum("tipo").notNull(),
-    formato: formatoNumeroEnum("formato").notNull(),
     criadoEm: criadoEm(),
   },
   (t) => [
@@ -356,8 +393,6 @@ export const auditoria = pgTable(
 
 export type Usuario = typeof usuarios.$inferSelect;
 export type Perfil = (typeof perfilEnum.enumValues)[number];
-export type OrigemBem = (typeof origemBemEnum.enumValues)[number];
 export type Conservacao = (typeof conservacaoEnum.enumValues)[number];
 export type StatusBem = (typeof statusBemEnum.enumValues)[number];
 export type TipoCategoria = (typeof tipoCategoriaEnum.enumValues)[number];
-export type FormatoNumero = (typeof formatoNumeroEnum.enumValues)[number];

@@ -3,8 +3,10 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { z } from "zod";
 import { Titulo } from "@/components/ui";
+import { db } from "@/db";
 import { exigirEditor } from "@/lib/auth";
 import { licencasUsadas, obterBem, opcoesDeCadastro } from "@/lib/consultas-bens";
+import { lerRegras } from "@/lib/regras-bd";
 import { destinoDepoisDeSalvar, lerVoltar } from "@/lib/voltar";
 import { FormBem } from "../../form-bem";
 
@@ -15,11 +17,11 @@ export default async function PaginaEditarBem({ params, searchParams }: PageProp
   const { id } = await params;
   const voltar = lerVoltar((await searchParams).voltar);
   if (!z.uuid().safeParse(id).success) notFound();
-  const [bem, opcoes, licencas] = await Promise.all([obterBem(id), opcoesDeCadastro(), licencasUsadas()]);
+  const [bem, opcoes, licencas, regras] = await Promise.all([obterBem(id), opcoesDeCadastro(), licencasUsadas(), lerRegras(db)]);
   if (!bem) notFound();
   const volta = destinoDepoisDeSalvar(bem.id, null, voltar);
 
-  // A categoria atual aparece no menu mesmo se foi desativada.
+  // A categoria e a origem atuais aparecem no menu mesmo se foram desativadas.
   const categorias =
     bem.categoriaId && !opcoes.categorias.some((c) => c.id === bem.categoriaId)
       ? [...opcoes.categorias, { id: bem.categoriaId, nome: bem.categoria ?? "?", ativo: false, tipo: bem.tipo ?? "geral" }]
@@ -37,6 +39,7 @@ export default async function PaginaEditarBem({ params, searchParams }: PageProp
         locais={opcoes.locais}
         setores={opcoes.setores}
         licencas={licencas}
+        regras={{ ...regras, origens: regras.origens.filter((o) => o.ativo || o.id === bem.origemId) }}
         voltar={voltar}
         bem={{
           id: bem.id,
@@ -48,7 +51,7 @@ export default async function PaginaEditarBem({ params, searchParams }: PageProp
           marca: bem.marca,
           modelo: bem.modelo,
           numSerie: bem.numSerie,
-          origem: bem.origem,
+          origemId: bem.origemId,
           conservacao: bem.conservacao,
           status: bem.status,
           observacao: bem.observacao,

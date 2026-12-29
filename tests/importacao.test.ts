@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { bensDoPlanoParaPendencias } from "@/lib/importacao/planejar";
 import { abrirPlanilha, ErroPlanilha } from "@/lib/importacao/planilha";
 import { detectarPendencias } from "@/lib/pendencias";
+import { REGRAS } from "./apoio/regras";
 import { planejarSugeridas, planilhaExemplo } from "./apoio/planilha-exemplo";
 
 async function plano() {
@@ -16,7 +17,7 @@ describe("leitura da planilha", () => {
       { aba: "Inventário", bens: 7 },
       { aba: "Computadores", bens: 5 },
       { aba: "Telas Secundárias", bens: 3 },
-      { aba: "Sebrae", bens: 3 },
+      { aba: "Cedidos", bens: 3 },
     ]);
     expect(p.abasIgnoradas).toEqual(["Resumo", "Pendências"]);
   });
@@ -29,16 +30,16 @@ describe("leitura da planilha", () => {
 describe("importação como está", () => {
   it("guarda os números como texto, com zeros à esquerda", async () => {
     const b = await porRef();
-    expect(b.get("Inventário:5")!.numeros).toEqual([{ numero: "009902", tipo: "principal", formato: "antigo" }]);
-    expect(b.get("Inventário:7")!.numeros[0]).toMatchObject({ numero: "009903/S", formato: "sufixo_s" });
-    expect(b.get("Sebrae:2")!.numeros[0]).toMatchObject({ numero: "9901", formato: "sebrae" });
+    expect(b.get("Inventário:5")!.numeros).toEqual([{ numero: "009902", tipo: "principal" }]);
+    expect(b.get("Inventário:7")!.numeros[0]).toMatchObject({ numero: "009903/S" });
+    expect(b.get("Cedidos:2")!.numeros[0]).toMatchObject({ numero: "9901" });
   });
 
   it("separa número principal e secundários sem corrigir o fora do padrão", async () => {
     const b = (await porRef()).get("Inventário:3")!;
     expect(b.numeros).toEqual([
-      { numero: "770000000090002", tipo: "principal", formato: "fora_padrao" },
-      { numero: "009901", tipo: "secundario", formato: "antigo" },
+      { numero: "770000000090002", tipo: "principal" },
+      { numero: "009901", tipo: "secundario" },
     ]);
   });
 
@@ -57,7 +58,7 @@ describe("importação como está", () => {
     expect(semLocal.local).toBeNull();
     expect(semLocal.observacoes.join()).toMatch(/NÃO INFORMADO/);
 
-    expect(b.get("Sebrae:4")!.observacoes.join()).toMatch(/gravado como número/);
+    expect(b.get("Cedidos:4")!.observacoes.join()).toMatch(/gravado como número/);
   });
 
   it("liga o monitor só quando o número bate com um único monitor", async () => {
@@ -75,7 +76,7 @@ describe("importação como está", () => {
   it("cria setores, locais e categorias sem repetir", async () => {
     const p = await plano();
     expect(p.setores).toEqual(["ATENDIMENTO", "JURÍDICO"]);
-    expect(p.locais).toEqual(["Sala GTI"]);
+    expect(p.locais).toEqual(["Sala 101"]);
     expect(p.categorias).toContain("Monitores");
     expect(p.categorias.filter((c) => c === "Computadores")).toHaveLength(1);
   });
@@ -83,7 +84,7 @@ describe("importação como está", () => {
 
 describe("pendências da prévia", () => {
   it("encontra os problemas da planilha de exemplo", async () => {
-    const pend = detectarPendencias(bensDoPlanoParaPendencias(await plano()));
+    const pend = detectarPendencias(bensDoPlanoParaPendencias(await plano()), REGRAS);
     const de = (tipo: string) => pend.filter((p) => p.tipo === tipo);
 
     expect(de("numero_repetido").map((p) => p.numero).sort()).toEqual(["77000000090001", "77000000090004"]);
@@ -91,7 +92,7 @@ describe("pendências da prévia", () => {
     expect(de("numero_fora_padrao")[0].sugestao).toMatch(/77000000090002/);
     expect(de("sem_patrimonio")).toHaveLength(3); // monitor, PCTESTE04, tela
     expect(de("computador_sem_licenca").map((p) => p.bemIds[0])).toEqual(["Computadores:5"]);
-    // O Inventário não tem coluna de série, e é cobrado; bem do Sebrae não precisa de série.
+    // O Inventário não tem coluna de série, e é cobrado; bem do Cedidos não precisa de série.
     expect(de("computador_sem_serie").map((p) => p.bemIds[0])).toEqual([
       "Inventário:2",
       "Inventário:3",
@@ -99,7 +100,7 @@ describe("pendências da prévia", () => {
     ]);
     expect(de("computador_monitor_nao_informado").map((p) => p.bemIds[0])).toContain("Computadores:3");
     expect(de("computador_sem_monitor")).toEqual([]);
-    expect(de("sem_setor")).toHaveLength(10); // Inventário e Sebrae não têm coluna de setor
+    expect(de("sem_setor")).toHaveLength(10); // Inventário e Cedidos não têm coluna de setor
     expect(de("sem_conservacao").map((p) => p.bemIds[0])).toContain("Inventário:2");
     expect(de("monitor_nao_identificado").map((p) => p.bemIds[0])).toEqual(["Computadores:4"]);
     expect(de("monitor_nao_encontrado").map((p) => p.numero)).toEqual(["7700000000"]);

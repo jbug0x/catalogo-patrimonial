@@ -1,6 +1,6 @@
 import "server-only";
 import { db } from "@/db";
-import { CONSERVACOES, ORIGENS, STATUS } from "@/lib/bens";
+import { CONSERVACOES, STATUS } from "@/lib/bens";
 import { lerFiltros, linhasDoResumo, opcoesDeCadastro } from "@/lib/consultas-bens";
 import { pendenciasDoBanco } from "@/lib/pendencias-bd";
 import { calcularResumo } from "@/lib/resumo";
@@ -20,7 +20,7 @@ export async function carregarResumo(sp: Record<string, string | string[] | unde
     parametros.local && `Local: ${nome(opcoes.locais, parametros.local)}`,
     parametros.setor && `Setor: ${nome(opcoes.setores, parametros.setor)}`,
     parametros.status && `Status: ${rotulo(STATUS, parametros.status)}`,
-    parametros.origem && `Origem: ${rotulo(ORIGENS, parametros.origem)}`,
+    parametros.origem && `Origem: ${nome(opcoes.origens, parametros.origem)}`,
     parametros.conservacao && `Conservação: ${rotulo(CONSERVACOES, parametros.conservacao)}`,
   ].filter((x): x is string => Boolean(x));
 

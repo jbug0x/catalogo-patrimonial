@@ -5,17 +5,20 @@ import { criarBd } from "@/db/conexao";
 import { bemNumeros, bens, categorias, computadores, computadorMonitores } from "@/db/schema";
 import { buscarNumero } from "@/lib/busca-numero";
 import { ligarMonitor, resolverMonitores } from "@/lib/monitores";
+import { origemPadrao } from "@/lib/regras";
+import { lerRegras } from "@/lib/regras-bd";
 
 const url = inject("urlBancoTeste");
 
 describe.skipIf(!url)("monitores", () => {
   const { bd, conexao } = url ? criarBd(url, 2) : ({} as ReturnType<typeof criarBd>);
+  let origemId: string;
   let catPc: string;
   let catMonitor: string;
 
   const novo = async (categoriaId: string, numero?: string) => {
-    const [b] = await bd.insert(bens).values({ descricao: "x", categoriaId, origem: "procon" }).returning({ id: bens.id, codigo: bens.codigo });
-    if (numero) await bd.insert(bemNumeros).values({ bemId: b.id, numero, tipo: "principal", formato: "padrao" });
+    const [b] = await bd.insert(bens).values({ descricao: "x", categoriaId, origemId }).returning({ id: bens.id, codigo: bens.codigo });
+    if (numero) await bd.insert(bemNumeros).values({ bemId: b.id, numero, tipo: "principal" });
     return b;
   };
   const vinculos = (pcId: string) =>
@@ -25,6 +28,7 @@ describe.skipIf(!url)("monitores", () => {
       .where(eq(computadorMonitores.computadorId, pcId));
 
   beforeAll(async () => {
+    origemId = origemPadrao((await lerRegras(bd)).origens).id;
     const criar = async (nome: string, tipo: "computador" | "monitor") =>
       (await bd.insert(categorias).values({ nome, tipo }).returning({ id: categorias.id }))[0].id;
     catPc = await criar("Estações de teste", "computador");

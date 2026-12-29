@@ -5,6 +5,7 @@ import { esquemaImportacao, sugerirCampo, type ConfigTabela } from "@/lib/import
 import { planejarImportacao, type Existentes } from "@/lib/importacao/planejar";
 import { abrirPlanilha } from "@/lib/importacao/planilha";
 import { detectarTabelas, tabelaNaLinha } from "@/lib/importacao/tabelas";
+import { REGRAS } from "./apoio/regras";
 import { categoriaPelaDescricao, chaveDeNome } from "@/lib/patrimonio";
 
 type Linhas = (string | number | null)[][];
@@ -36,7 +37,7 @@ describe("detecção de tabelas", () => {
       { Lista: [["Bens 2025"], ["Patrimônio", "Descrição"], ["009901", "Mesa"], [], ["009902", "Cadeira"]] },
       (wb) => wb.getWorksheet("Lista")!.mergeCells("A1:B1"),
     );
-    const [t, ...resto] = detectarTabelas(g);
+    const [t, ...resto] = detectarTabelas(g, REGRAS.origens);
     expect(resto).toEqual([]);
     expect(area(t.config)).toEqual([2, 5, 1, 2]);
     expect(t.linhas).toBe(2); // a linha em branco no meio não corta a tabela
@@ -51,15 +52,15 @@ describe("detecção de tabelas", () => {
       ],
       "Ao lado": [["Patrimônio", "Descrição", null, "Patrimônio", "Setor"], ["009903", "Mesa", null, "009904", "RH"]],
     });
-    expect(detectarTabelas(abaixo).map((t) => area(t.config))).toEqual([[1, 2, 1, 2], [5, 6, 1, 2]]);
-    expect(detectarTabelas(aoLado).map((t) => area(t.config))).toEqual([[1, 2, 1, 2], [1, 2, 4, 5]]);
+    expect(detectarTabelas(abaixo, REGRAS.origens).map((t) => area(t.config))).toEqual([[1, 2, 1, 2], [5, 6, 1, 2]]);
+    expect(detectarTabelas(aoLado, REGRAS.origens).map((t) => area(t.config))).toEqual([[1, 2, 1, 2], [1, 2, 4, 5]]);
   });
 
   it("aceita que a pessoa diga a linha dos títulos", async () => {
     const [g] = await abrir({ X: [["foo", "bar"], ["Código", "Coisa"], ["009901", "Mesa"]] });
-    expect(area(tabelaNaLinha(g, 2)!.config)).toEqual([2, 3, 1, 2]);
-    expect(tabelaNaLinha(g, 3)).toBeNull();
-    expect(tabelaNaLinha(g, 99)).toBeNull();
+    expect(area(tabelaNaLinha(g, 2, REGRAS.origens)!.config)).toEqual([2, 3, 1, 2]);
+    expect(tabelaNaLinha(g, 3, REGRAS.origens)).toBeNull();
+    expect(tabelaNaLinha(g, 99, REGRAS.origens)).toBeNull();
   });
 });
 
@@ -67,7 +68,7 @@ describe("importar pelo mapeamento", () => {
   const abas = { Dados: [["Código", "Coisa", "Extra"], ["009901", "Notebook Dell", "azul"], ["-", "", ""]] };
   async function configurar(mudar: Partial<ConfigTabela>) {
     const grades = await abrir(abas);
-    return { grades, tabela: { ...tabelaNaLinha(grades[0], 1)!.config, ...mudar } };
+    return { grades, tabela: { ...tabelaNaLinha(grades[0], 1, REGRAS.origens)!.config, ...mudar } };
   }
 
   it("usa as colunas escolhidas, os valores fixos e guarda a linha inteira", async () => {
@@ -76,7 +77,7 @@ describe("importar pelo mapeamento", () => {
       fixos: { descricao: "", categoria: "", setor: "RH", local: "" },
       categoriaAutomatica: true,
     });
-    const { bens } = planejarImportacao(grades, { tabelas: [tabela], pularExistentes: true });
+    const { bens } = planejarImportacao(grades, { tabelas: [tabela], pularExistentes: true }, REGRAS);
     expect(bens).toHaveLength(1); // a linha só com traço é vazia
     expect(bens[0]).toMatchObject({ descricao: "Notebook Dell", setor: "RH", categoria: "Computadores", tipo: "computador" });
     expect(bens[0].dados).toEqual({ Código: "009901", Coisa: "Notebook Dell", Extra: "azul" });
@@ -90,7 +91,7 @@ describe("importar pelo mapeamento", () => {
     const existentes: Existentes = {
       numeros: new Set(), series: new Set(), monitoresPorNumero: new Map(), tipos: new Map([[chaveDeNome("Estações"), "computador"]]),
     };
-    const { bens } = planejarImportacao(grades, { tabelas: [tabela], pularExistentes: true }, existentes);
+    const { bens } = planejarImportacao(grades, { tabelas: [tabela], pularExistentes: true }, REGRAS, existentes);
     expect(bens[0].computador?.nomeRede).toBe("Notebook Dell");
   });
 

@@ -1,8 +1,9 @@
 // Carrega os bens do banco no formato da detecção de pendências.
-import { eq } from "drizzle-orm";
+import { asc, eq } from "drizzle-orm";
 import type { Bd } from "@/db/conexao";
 import { bemNumeros, bens, categorias, computadores, computadorMonitores, locais, setores } from "@/db/schema";
 import { detectarPendencias, type BemParaPendencias, type Pendencia } from "./pendencias";
+import { lerRegras } from "./regras-bd";
 
 /** Nome curto do bem nas listas: o nome na rede, ou a descrição com onde ele está. */
 export function rotuloDoBem(b: {
@@ -27,7 +28,7 @@ export async function bensParaPendencias(bd: Bd): Promise<(BemParaPendencias & {
         tipo: categorias.tipo,
         conservacao: bens.conservacao,
         setorId: bens.setorId,
-        origem: bens.origem,
+        origemId: bens.origemId,
         status: bens.status,
         numSerie: bens.numSerie,
         semPatrimonio: bens.semPatrimonio,
@@ -44,8 +45,9 @@ export async function bensParaPendencias(bd: Bd): Promise<(BemParaPendencias & {
       .leftJoin(categorias, eq(categorias.id, bens.categoriaId))
       .leftJoin(locais, eq(locais.id, bens.localId))
       .leftJoin(setores, eq(setores.id, bens.setorId))
-      .leftJoin(computadores, eq(computadores.bemId, bens.id)),
-    bd.select({ bemId: bemNumeros.bemId, numero: bemNumeros.numero, tipo: bemNumeros.tipo, formato: bemNumeros.formato }).from(bemNumeros),
+      .leftJoin(computadores, eq(computadores.bemId, bens.id))
+      .orderBy(asc(bens.codigo)),
+    bd.select({ bemId: bemNumeros.bemId, numero: bemNumeros.numero, tipo: bemNumeros.tipo }).from(bemNumeros),
     bd
       .select({
         computadorId: computadorMonitores.computadorId,
@@ -69,14 +71,14 @@ export async function bensParaPendencias(bd: Bd): Promise<(BemParaPendencias & {
     codigo: b.codigo,
     categoria: b.categoria,
     tipo: b.tipo ?? "geral",
-    origem: b.origem,
+    origemId: b.origemId,
     status: b.status,
     numSerie: b.numSerie,
     semPatrimonio: b.semPatrimonio,
     temLocal: b.localId !== null,
     temSetor: b.setorId !== null,
     temConservacao: b.conservacao !== null,
-    numeros: (numerosDoBem.get(b.id) ?? []).map((n) => ({ numero: n.numero, tipo: n.tipo, formato: n.formato })),
+    numeros: (numerosDoBem.get(b.id) ?? []).map((n) => ({ numero: n.numero, tipo: n.tipo })),
     computador: b.tipo === "computador"
       ? {
           nomeRede: b.nomeRede,
@@ -94,13 +96,14 @@ export async function bensParaPendencias(bd: Bd): Promise<(BemParaPendencias & {
 }
 
 export async function pendenciasDoBanco(bd: Bd) {
-  return detectarPendencias(await bensParaPendencias(bd));
+  const [lista, regras] = await Promise.all([bensParaPendencias(bd), lerRegras(bd)]);
+  return detectarPendencias(lista, regras);
 }
 
 /** Pendências mais os bens citados e o índice por bem, para as telas. */
 export async function painelDePendencias(bd: Bd) {
-  const lista = await bensParaPendencias(bd);
-  const pendencias = detectarPendencias(lista);
+  const [lista, regras] = await Promise.all([bensParaPendencias(bd), lerRegras(bd)]);
+  const pendencias = detectarPendencias(lista, regras);
   const porBem = new Map<string, Pendencia[]>();
   for (const p of pendencias) {
     for (const id of new Set(p.bemIds)) porBem.set(id, [...(porBem.get(id) ?? []), p]);

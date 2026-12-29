@@ -1,7 +1,7 @@
 // Excel do Resumo: as mesmas contas da tela, mais as pendências e a lista de bens.
 import ExcelJS from "exceljs";
 import { APARENCIA_PADRAO, tituloDoSistema, type Aparencia } from "./aparencia";
-import { CONSERVACOES, formatarData, rotuloConservacao, rotuloOrigem, rotuloStatus } from "./bens";
+import { CONSERVACOES, formatarData, rotuloConservacao, rotuloStatus } from "./bens";
 import { corLegivel } from "./cores";
 import { TIPOS_PENDENCIA } from "./pendencias";
 import { AGRUPAMENTOS, type Contagem, type LinhaResumo, type Resumo } from "./resumo";
@@ -183,7 +183,7 @@ export async function gerarExcelResumo(
       b.local,
       rotuloConservacao(b.conservacao),
       rotuloStatus(b.status).rotulo,
-      rotuloOrigem(b.origem),
+      b.origem,
       b.nomeRede,
       b.licenca,
       b.guiche,

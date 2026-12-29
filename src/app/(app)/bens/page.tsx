@@ -90,7 +90,7 @@ export default async function PaginaBens({ searchParams }: PageProps<"/bens">) {
                     </Selo>
                   )}
                   {b.status !== "ativo" && <Selo cor={st.cor}>{st.rotulo}</Selo>}
-                  {b.origem === "sebrae" && <Selo cor="azul">Sebrae</Selo>}
+                  {b.outraOrigem && <Selo cor="azul">{b.outraOrigem}</Selo>}
                 </div>
               </Link>
             </li>

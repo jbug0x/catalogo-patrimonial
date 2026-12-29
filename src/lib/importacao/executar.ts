@@ -109,7 +109,7 @@ export async function executarImportacao(
           marca: b.marca,
           modelo: b.modelo,
           numSerie: b.numSerie,
-          origem: b.origem,
+          origemId: b.origemId,
           conservacao: b.conservacao,
           status: b.status,
           localId: b.local ? idLocal.get(chaveDeNome(b.local))! : null,

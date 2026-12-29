@@ -8,23 +8,27 @@ import { bensDoPlanoParaPendencias, existentesDe } from "@/lib/importacao/planej
 import { detectarPendencias } from "@/lib/pendencias";
 import { bensParaPendencias, pendenciasDoBanco } from "@/lib/pendencias-bd";
 import { planejarSugeridas, planilhaExemplo } from "./apoio/planilha-exemplo";
+import type { Regras } from "@/lib/regras";
+import { lerRegras } from "@/lib/regras-bd";
 
 const url = inject("urlBancoTeste");
 
 describe.skipIf(!url)("importação no banco", () => {
   const { bd, conexao } = url ? criarBd(url, 2) : ({} as ReturnType<typeof criarBd>);
+  let regras: Regras;
   let bytes: Uint8Array;
   let usuarioId: string;
   let importacaoId: string;
 
   beforeAll(async () => {
+    regras = await lerRegras(bd);
     bytes = await planilhaExemplo();
     const [u] = await bd
       .insert(usuarios)
       .values({ nome: "Teste", login: `teste-${Date.now()}`, senhaHash: "x", perfil: "administrador" })
       .returning({ id: usuarios.id });
     usuarioId = u.id;
-    const plano = await planejarSugeridas(bytes);
+    const plano = await planejarSugeridas(bytes, regras);
     ({ importacaoId } = await executarImportacao(
       bd,
       plano,
@@ -65,26 +69,26 @@ describe.skipIf(!url)("importação no banco", () => {
   });
 
   it("as pendências do banco são as mesmas da prévia", async () => {
-    const plano = await planejarSugeridas(bytes);
+    const plano = await planejarSugeridas(bytes, regras);
     const tipos = (l: { tipo: string }[]) => l.map((p) => p.tipo).sort();
-    expect(tipos(await pendenciasDoBanco(bd))).toEqual(tipos(detectarPendencias(bensDoPlanoParaPendencias(plano))));
+    expect(tipos(await pendenciasDoBanco(bd))).toEqual(tipos(detectarPendencias(bensDoPlanoParaPendencias(plano), regras)));
   });
 
   it("recusa importar a mesma tabela do mesmo arquivo de novo", async () => {
-    const plano = await planejarSugeridas(bytes);
+    const plano = await planejarSugeridas(bytes, regras);
     await expect(
       executarImportacao(bd, plano, { nome: "de-novo.xlsx", hash: hashDoArquivo(bytes) }, { usuarioId }),
     ).rejects.toThrow(/já foi importada antes/);
   });
 
   it("deixa de fora o que já está no sistema; sem número nem série, entra", async () => {
-    const plano = await planejarSugeridas(bytes, existentesDe(await bensParaPendencias(bd), []));
+    const plano = await planejarSugeridas(bytes, regras, existentesDe(await bensParaPendencias(bd), []));
     expect(plano.bens.map((b) => b.ref)).toEqual(["Inventário:4"]);
     expect(plano.jaExistentes).toHaveLength(17);
   });
 
   it("recusa importação sem nenhum bem novo", async () => {
-    const plano = { ...(await planejarSugeridas(bytes)), bens: [] };
+    const plano = { ...(await planejarSugeridas(bytes, regras)), bens: [] };
     await expect(executarImportacao(bd, plano, { nome: "x.xlsx", hash: "outro" }, { usuarioId })).rejects.toBeInstanceOf(ErroImportacao);
   });
 });

@@ -6,14 +6,15 @@ import { describe, expect, it } from "vitest";
 import { bensDoPlanoParaPendencias, type BemPlanejado } from "@/lib/importacao/planejar";
 import { separarNumeros } from "@/lib/patrimonio";
 import { detectarPendencias, type Pendencia } from "@/lib/pendencias";
+import { REGRAS } from "./apoio/regras";
 import { planejarSugeridas } from "./apoio/planilha-exemplo";
 
 const ARQUIVO = "dados/Patrimonios do GTI NUINF - organizado.xlsx";
 
 describe.skipIf(!existsSync(ARQUIVO))("planilha real (dados/)", async () => {
   const bytes = existsSync(ARQUIVO) ? readFileSync(ARQUIVO) : Buffer.alloc(0);
-  const plano = bytes.length ? await planejarSugeridas(bytes) : null!;
-  const pendencias = bytes.length ? detectarPendencias(bensDoPlanoParaPendencias(plano)) : [];
+  const plano = bytes.length ? await planejarSugeridas(bytes, REGRAS) : null!;
+  const pendencias = bytes.length ? detectarPendencias(bensDoPlanoParaPendencias(plano), REGRAS) : [];
 
   it("importa todas as linhas das quatro abas", () => {
     expect(plano.abas).toEqual([

@@ -2,9 +2,11 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { z } from "zod";
 import { Titulo } from "@/components/ui";
+import { db } from "@/db";
 import { exigirEditor } from "@/lib/auth";
 import { licencasUsadas, obterBem, opcoesDeCadastro } from "@/lib/consultas-bens";
 import { ehSemPatrimonio } from "@/lib/patrimonio";
+import { lerRegras } from "@/lib/regras-bd";
 import { comVoltar, lerVoltar } from "@/lib/voltar";
 import { FormBem, type InicialBem } from "../form-bem";
 
@@ -18,7 +20,7 @@ export default async function PaginaNovoBem({ searchParams }: PageProps<"/bens/n
   const sp = await searchParams;
   const pcId = uuid(sp.monitorDe);
   const voltar = lerVoltar(sp.voltar);
-  const [opcoes, licencas, pc] = await Promise.all([opcoesDeCadastro(), licencasUsadas(), pcId ? obterBem(pcId) : null]);
+  const [opcoes, licencas, regras, pc] = await Promise.all([opcoesDeCadastro(), licencasUsadas(), lerRegras(db), pcId ? obterBem(pcId) : null]);
 
   let inicial: InicialBem | undefined;
   if (pc?.computador) {
@@ -49,6 +51,7 @@ export default async function PaginaNovoBem({ searchParams }: PageProps<"/bens/n
         locais={opcoes.locais}
         setores={opcoes.setores}
         licencas={licencas}
+        regras={{ ...regras, origens: regras.origens.filter((o) => o.ativo) }}
         inicial={inicial}
         voltar={voltar}
       />

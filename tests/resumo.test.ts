@@ -8,7 +8,7 @@ let n = 0;
 const bem = (v: Partial<LinhaResumo> = {}): LinhaResumo => ({
   id: `b${++n}`, codigo: `BEM-${n}`, numero: null, semPatrimonio: false, outrosNumeros: null, descricao: "Item",
   categoriaId: "c1", categoria: "Rede", tipo: "geral", marca: null, modelo: null, numSerie: null,
-  setorId: null, setor: null, localId: null, local: null, conservacao: null, status: "ativo", origem: "procon",
+  setorId: null, setor: null, localId: null, local: null, conservacao: null, status: "ativo", origem: "Própria",
   observacao: null, nomeRede: null, licenca: null, guiche: null, temMonitor: null, monitorMesmoPatrimonio: false, monitorSemPatrimonio: false, ...v,
 });
 const pc = (v: Partial<LinhaResumo> = {}) => bem({ categoriaId: "c2", categoria: "Computadores", tipo: "computador", ...v });

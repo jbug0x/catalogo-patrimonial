@@ -4,22 +4,22 @@ import Link from "next/link";
 import { BotaoEnviar, FormAcao } from "@/components/form-acao";
 import { Cartao, cx, Input, Select, Selo, Titulo } from "@/components/ui";
 import { db } from "@/db";
-import { bens, categorias, locais, setores } from "@/db/schema";
+import { bens, categorias, locais, origens, setores } from "@/db/schema";
 import { exigirAdmin } from "@/lib/auth";
 import { TIPOS_CATEGORIA } from "@/lib/bens";
-import { alternarCadastro, criarCadastro, mudarTipoCategoria, renomearCadastro } from "./actions";
+import { alternarCadastro, criarCadastro, mudarSerieDaOrigem, mudarTipoCategoria, renomearCadastro, tornarOrigemPadrao } from "./actions";
 import { ehTipoCadastro, TIPOS_CADASTRO, type TipoCadastro } from "./tipos";
 
 export const metadata: Metadata = { title: "Cadastros" };
 
-const COLUNA_DO_BEM = { setores: bens.setorId, locais: bens.localId, categorias: bens.categoriaId };
-const FILTRO_DA_LISTA = { setores: "setor", locais: "local", categorias: "categoria" };
+const COLUNA_DO_BEM = { setores: bens.setorId, locais: bens.localId, categorias: bens.categoriaId, origens: bens.origemId };
+const FILTRO_DA_LISTA = { setores: "setor", locais: "local", categorias: "categoria", origens: "origem" };
 
 export default async function PaginaCadastros({ searchParams }: PageProps<"/admin/cadastros">) {
   await exigirAdmin();
   const { tipo: t } = await searchParams;
   const tipo: TipoCadastro = ehTipoCadastro(t) ? t : "locais";
-  const tabela = { setores, locais, categorias }[tipo];
+  const tabela = { setores, locais, categorias, origens }[tipo];
   const info = TIPOS_CADASTRO[tipo];
 
   const linhas = (
@@ -33,6 +33,12 @@ export default async function PaginaCadastros({ searchParams }: PageProps<"/admi
   const tipoDaCategoria = new Map(
     tipo === "categorias"
       ? (await db.select({ id: categorias.id, tipo: categorias.tipo }).from(categorias)).map((c) => [c.id, c.tipo] as const)
+      : [],
+  );
+
+  const regrasDaOrigem = new Map(
+    tipo === "origens"
+      ? (await db.select({ id: origens.id, padrao: origens.padrao, cobraSerie: origens.cobraSerie }).from(origens)).map((o) => [o.id, o] as const)
       : [],
   );
 
@@ -58,7 +64,7 @@ export default async function PaginaCadastros({ searchParams }: PageProps<"/admi
       <Cartao className="mb-4">
         <FormAcao action={criarCadastro.bind(null, tipo)} limparAoConcluir>
           <label htmlFor="novo" className="mb-1.5 block text-sm font-medium text-slate-700">
-            {tipo === "categorias" ? "Nova" : "Novo"} {info.singular}
+            {info.feminino ? "Nova" : "Novo"} {info.singular}
           </label>
           <div className="flex gap-2">
             <Input id="novo" name="nome" placeholder={info.exemplo} maxLength={80} required />
@@ -78,7 +84,9 @@ export default async function PaginaCadastros({ searchParams }: PageProps<"/admi
                   {(tipoDaCategoria.get(l.id) ?? "geral") !== "geral" && (
                     <Selo cor="azul">{tipoDaCategoria.get(l.id) === "computador" ? "Computador" : "Monitor"}</Selo>
                   )}
-                  {!l.ativo && <Selo cor="vermelho">Inativo</Selo>}
+                  {regrasDaOrigem.get(l.id)?.padrao && <Selo cor="azul">Padrão</Selo>}
+                  {regrasDaOrigem.get(l.id)?.cobraSerie === false && <Selo>Não cobra série</Selo>}
+                  {!l.ativo && <Selo cor="vermelho">Inativ{info.feminino ? "a" : "o"}</Selo>}
                   <Link href={`/bens?${FILTRO_DA_LISTA[tipo]}=${l.id}`} className="ml-auto text-xs text-slate-600 hover:underline">
                     {l.totalBens} {l.totalBens === 1 ? "bem" : "bens"}
                   </Link>
@@ -93,12 +101,34 @@ export default async function PaginaCadastros({ searchParams }: PageProps<"/admi
                       </BotaoEnviar>
                     </div>
                   </FormAcao>
-                  <FormAcao action={alternarCadastro.bind(null, tipo, l.id)}>
-                    <BotaoEnviar variante={l.ativo ? "perigo" : "secundario"} pequeno className="w-full">
-                      {l.ativo ? "Desativar" : "Reativar"}
-                    </BotaoEnviar>
-                  </FormAcao>
+                  {regrasDaOrigem.get(l.id)?.padrao === false && l.ativo && (
+                    <FormAcao action={tornarOrigemPadrao.bind(null, l.id)}>
+                      <BotaoEnviar variante="secundario" pequeno className="w-full">
+                        Usar como padrão
+                      </BotaoEnviar>
+                    </FormAcao>
+                  )}
+                  {!regrasDaOrigem.get(l.id)?.padrao && (
+                    <FormAcao action={alternarCadastro.bind(null, tipo, l.id)}>
+                      <BotaoEnviar variante={l.ativo ? "perigo" : "secundario"} pequeno className="w-full">
+                        {l.ativo ? "Desativar" : "Reativar"}
+                      </BotaoEnviar>
+                    </FormAcao>
+                  )}
                 </div>
+                {regrasDaOrigem.has(l.id) && (
+                  <FormAcao action={mudarSerieDaOrigem.bind(null, l.id)} className="pb-1">
+                    <div className="flex gap-2">
+                      <Select name="cobraSerie" defaultValue={regrasDaOrigem.get(l.id)!.cobraSerie ? "sim" : "nao"} aria-label="Número de série">
+                        <option value="sim">Computador e monitor precisam de nº de série</option>
+                        <option value="nao">Não cobrar nº de série</option>
+                      </Select>
+                      <BotaoEnviar variante="secundario" pequeno className="shrink-0">
+                        Mudar regra
+                      </BotaoEnviar>
+                    </div>
+                  </FormAcao>
+                )}
                 {tipoDaCategoria.has(l.id) && (
                   <FormAcao action={mudarTipoCategoria.bind(null, l.id)} className="pb-1">
                     <div className="flex gap-2">

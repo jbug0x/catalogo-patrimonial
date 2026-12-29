@@ -1,7 +1,8 @@
 // Detecção de pendências: regras puras sobre uma lista de bens. A mesma função serve
 // para a prévia da importação (antes de gravar) e para o painel (bens do banco).
-import type { FormatoNumero, OrigemBem, StatusBem, TipoCategoria } from "@/db/schema";
-import { normalizarTexto, sugerirNumeroPadrao } from "./patrimonio";
+import type { StatusBem, TipoCategoria } from "@/db/schema";
+import { normalizarTexto } from "./patrimonio";
+import { cobraSerie, conferirNumero, sugerirNumero, type Regras } from "./regras";
 
 export type BemParaPendencias = {
   /** uuid do bem, ou um id provisório na prévia da importação. */
@@ -10,7 +11,7 @@ export type BemParaPendencias = {
   rotulo: string;
   categoria: string | null;
   tipo: TipoCategoria;
-  origem: OrigemBem;
+  origemId: string;
   status: StatusBem;
   numSerie: string | null;
   /** Marcado como "não tem patrimônio": a falta do número não é cobrada. */
@@ -18,7 +19,7 @@ export type BemParaPendencias = {
   temLocal: boolean;
   temSetor: boolean;
   temConservacao: boolean;
-  numeros: { numero: string; tipo: "principal" | "secundario"; formato: FormatoNumero }[];
+  numeros: { numero: string; tipo: "principal" | "secundario" }[];
   computador: null | {
     nomeRede: string | null;
     licenca: string | null;
@@ -64,9 +65,6 @@ export type Pendencia = {
   sugestao?: string;
 };
 
-/** Bem cedido pelo Sebrae não precisa de número de série. */
-export const cobraSerie = (origem: OrigemBem) => origem !== "sebrae";
-
 const ehMonitor = (b: BemParaPendencias) => b.tipo === "monitor";
 const ativo = (b: BemParaPendencias) => b.status !== "baixado";
 /** Valores da coluna Monitor que dizem "tem monitor, mas não sei qual". */
@@ -76,7 +74,7 @@ function chave(tipo: TipoPendencia, ...partes: (string | undefined)[]) {
   return [tipo, ...partes.map((p) => p ?? "")].join(":");
 }
 
-export function detectarPendencias(bens: BemParaPendencias[]): Pendencia[] {
+export function detectarPendencias(bens: BemParaPendencias[], regras: Regras): Pendencia[] {
   const pendencias: Pendencia[] = [];
   const porId = new Map(bens.map((b) => [b.id, b]));
   const porNumero = new Map<string, BemParaPendencias[]>();
@@ -126,8 +124,8 @@ export function detectarPendencias(bens: BemParaPendencias[]): Pendencia[] {
 
     // 2. Formato fora do padrão.
     for (const n of b.numeros) {
-      if (n.formato !== "fora_padrao") continue;
-      const provavel = sugerirNumeroPadrao(n.numero);
+      const { ok, detalhe, sugestao: provavel } = conferirNumero(n.numero, b.origemId, regras.formatos);
+      if (ok) continue;
       let sugestao: string | undefined;
       if (provavel) {
         const existentes = (porNumero.get(provavel) ?? []).filter((x) => x.id !== b.id);
@@ -140,9 +138,7 @@ export function detectarPendencias(bens: BemParaPendencias[]): Pendencia[] {
         chave: chave("numero_fora_padrao", n.numero, b.id),
         numero: n.numero,
         bemIds: [b.id],
-        descricao: n.numero.startsWith("77")
-          ? `${descreverBem(b)}: o número ${n.numero} tem ${n.numero.length} dígitos (o padrão tem 14).`
-          : `${descreverBem(b)}: o número ${n.numero} não segue nenhum formato aceito.`,
+        descricao: `${descreverBem(b)}: o número ${n.numero} ${detalhe ?? "não segue nenhum formato aceito"}.`,
         sugestao,
       });
     }
@@ -169,8 +165,8 @@ export function detectarPendencias(bens: BemParaPendencias[]): Pendencia[] {
 
     if (!b.temSetor) falta("sem_setor", `${descreverBem(b)} não tem setor.`);
     if (!b.temConservacao) falta("sem_conservacao", `${descreverBem(b)} não tem estado de conservação.`);
-    // Só monitor e computador precisam de série, e os cedidos pelo Sebrae não. No monitor, outro número também serve; no computador, não (abaixo).
-    if (cobraSerie(b.origem) && ehMonitor(b) && !b.numSerie && !b.numeros.some((n) => n.tipo === "secundario")) {
+    // Só monitor e computador precisam de série, se a origem pedir. No monitor, outro número também serve; no computador, não (abaixo).
+    if (cobraSerie(regras.origens, b.origemId) && ehMonitor(b) && !b.numSerie && !b.numeros.some((n) => n.tipo === "secundario")) {
       falta("sem_serie", `${descreverBem(b)} não tem número de série nem outro código.`);
     }
 
@@ -186,7 +182,7 @@ export function detectarPendencias(bens: BemParaPendencias[]): Pendencia[] {
         descricao: `${b.rotulo} não tem licença informada.`,
       });
     }
-    if (cobraSerie(b.origem) && !b.numSerie) {
+    if (cobraSerie(regras.origens, b.origemId) && !b.numSerie) {
       pendencias.push({
         tipo: "computador_sem_serie",
         chave: chave("computador_sem_serie", b.id),
@@ -227,7 +223,7 @@ export function detectarPendencias(bens: BemParaPendencias[]): Pendencia[] {
       let motivo = "nenhum monitor cadastrado tem esse número";
       if (outros.length) motivo = `o número é de: ${outros.map(descreverBem).join("; ")}`;
       else if (monitores.length === 1) motivo = `existe o monitor ${descreverBem(monitores[0])}, mas o vínculo não foi feito`;
-      const provavel = sugerirNumeroPadrao(valor);
+      const provavel = sugerirNumero(valor, regras.formatos);
       const candidato = provavel ? (porNumero.get(provavel) ?? []).filter(ehMonitor) : [];
       pendencias.push({
         tipo: "monitor_nao_encontrado",

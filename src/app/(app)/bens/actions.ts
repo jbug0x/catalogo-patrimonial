@@ -15,6 +15,7 @@ import {
   fotosBem,
   locais,
   movimentacoes,
+  origens,
   setores,
 } from "@/db/schema";
 import { prepararUploadFoto, REGEX_CHAVE, removerArquivos } from "@/lib/armazenamento";
@@ -28,7 +29,6 @@ import {
   MAX_FOTOS,
   rotuloConservacao,
   rotuloMonitor,
-  rotuloOrigem,
   rotuloStatus,
   type DadosBem,
   type DadosLote,
@@ -37,7 +37,6 @@ import { excluirBem } from "@/lib/excluir";
 import { primeiroErro, type EstadoForm } from "@/lib/formularios";
 import { aplicarLote, ErroLote } from "@/lib/lote";
 import { ligarMonitor, resolverMonitores } from "@/lib/monitores";
-import { classificarNumero } from "@/lib/patrimonio";
 import { comParametros, destinoDepoisDeSalvar, lerVoltar } from "@/lib/voltar";
 
 export type ResultadoSalvar = {
@@ -89,6 +88,8 @@ export async function salvarBem(id: string | null, dados: DadosBem, voltarPara?:
     ? await db.select({ nome: categorias.nome, tipo: categorias.tipo }).from(categorias).where(eq(categorias.id, b.categoriaId))
     : [];
   if (b.categoriaId && !categoria) return { erro: "A categoria escolhida não existe." };
+  const [origem] = await db.select({ nome: origens.nome, ativo: origens.ativo }).from(origens).where(eq(origens.id, b.origemId));
+  if (!origem || (id === null && !origem.ativo)) return { erro: "A origem escolhida não existe mais ou foi desativada." };
   const ehMonitor = categoria?.tipo === "monitor";
   // Quem informa o monitor já disse que tem; quem diz que não tem não fica com monitor ligado.
   const resposta = b.computador?.temMonitor ?? null;
@@ -112,7 +113,7 @@ export async function salvarBem(id: string | null, dados: DadosBem, voltarPara?:
     modelo: b.modelo,
     semPatrimonio,
     numSerie: b.numSerie,
-    origem: b.origem,
+    origemId: b.origemId,
     conservacao: b.conservacao,
     status: b.status,
     observacao: b.observacao,
@@ -123,7 +124,6 @@ export async function salvarBem(id: string | null, dados: DadosBem, voltarPara?:
       bemId,
       numero,
       tipo: (numero === b.numeroPrincipal ? "principal" : "secundario") as "principal" | "secundario",
-      formato: classificarNumero(numero, b.origem),
     }));
 
   // Retrato legível do bem, para a auditoria.
@@ -136,7 +136,7 @@ export async function salvarBem(id: string | null, dados: DadosBem, voltarPara?:
     Marca: b.marca,
     Modelo: b.modelo,
     "Nº de série": b.numSerie,
-    Origem: rotuloOrigem(b.origem),
+    Origem: origem.nome,
     Conservação: rotuloConservacao(b.conservacao),
     Status: rotuloStatus(b.status).rotulo,
     Observação: b.observacao,
@@ -218,12 +218,13 @@ export async function salvarBem(id: string | null, dados: DadosBem, voltarPara?:
       modelo: bens.modelo,
       semPatrimonio: bens.semPatrimonio,
       numSerie: bens.numSerie,
-      origem: bens.origem,
+      origem: origens.nome,
       conservacao: bens.conservacao,
       status: bens.status,
       observacao: bens.observacao,
     })
     .from(bens)
+    .innerJoin(origens, eq(origens.id, bens.origemId))
     .leftJoin(categorias, eq(categorias.id, bens.categoriaId))
     .where(eq(bens.id, id));
   if (!atual) return { erro: "Bem não encontrado." };
@@ -263,7 +264,7 @@ export async function salvarBem(id: string | null, dados: DadosBem, voltarPara?:
     Marca: atual.marca,
     Modelo: atual.modelo,
     "Nº de série": atual.numSerie,
-    Origem: rotuloOrigem(atual.origem),
+    Origem: atual.origem,
     Conservação: rotuloConservacao(atual.conservacao),
     Status: rotuloStatus(atual.status).rotulo,
     Observação: atual.observacao,
@@ -304,7 +305,7 @@ export async function salvarBem(id: string | null, dados: DadosBem, voltarPara?:
   await db.transaction(async (tx) => {
     await tx.update(bens).set(valoresBem).where(eq(bens.id, id));
 
-    if ("Patrimônio" in mudancasDepois || "Outros números" in mudancasDepois || atual.origem !== b.origem) {
+    if ("Patrimônio" in mudancasDepois || "Outros números" in mudancasDepois) {
       await tx.delete(bemNumeros).where(eq(bemNumeros.bemId, id));
       if (numeros.length) await tx.insert(bemNumeros).values(linhasNumeros(id));
     }

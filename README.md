@@ -6,7 +6,7 @@ Sistema web, pensado para celular, para cadastrar, localizar e conferir o patrim
 
 ## Regras do patrimônio
 
-- Número padrão: `77` + 12 dígitos, sempre guardado como texto. Também são aceitos `009903/S`, números antigos de 5 a 7 dígitos e os de 4 dígitos do Sebrae. Qualquer outro é salvo e vira pendência.
+- O número é sempre guardado como texto, com os zeros à esquerda. Cada instituição cadastra os formatos que usa (veja [Personalizar](#personalizar)); número que não segue nenhum é salvo e vira pendência. Sem formato cadastrado, qualquer número serve.
 - Um bem pode ter um número principal e vários secundários (antigos). Bem sem número é identificado pelo código interno `BEM-000123`.
 - A importação **não corrige nada**: grava os dados como estão e lista o que precisa de revisão manual (pendências).
 
@@ -17,7 +17,7 @@ Falta de dado ou conflito **nunca impede salvar**: o bem é gravado e fica sinal
 - **Todo bem** precisa de: número de patrimônio, setor, local e estado de conservação. Se o bem não tem número, marque **Este bem não tem patrimônio** no cadastro e ele deixa de ser cobrado.
 - **Monitor** precisa também de: número de série (ou outro código).
 - **Computador** precisa também de: número de série (outro código não basta), dizer se tem monitor secundário e, se tiver, o monitor cadastrado e vinculado, ou a resposta **Sim, com o mesmo patrimônio do computador**, ou **Sim, sem patrimônio (sem plaqueta)**, que dispensam cadastrar o monitor. Se está na rede, também a licença.
-- Bens com origem **Sebrae (cedido)** não precisam de número de série.
+- Cada **origem** (`Admin > Origens`) diz se cobra número de série. Desmarque nas de bens cedidos, se for o caso.
 - **Conflitos:** patrimônio ou série repetidos, número fora do padrão, monitor não encontrado, ambíguo ou ligado a vários computadores.
 - O que faz um bem seguir as regras de computador ou de monitor é o **tipo da categoria** (`Admin > Categorias`), não o nome.
 - Ao digitar um patrimônio, o cadastro mostra os bens que já usam aquele número e, no caso de monitor, a que computador está ligado.
@@ -50,7 +50,7 @@ Bens que já estão no sistema (mesmo patrimônio ou, sem ele, mesma série) fic
 - **Voltar para onde estava:** a lista de Bens, as Pendências e o Resumo guardam os filtros, a página e a posição enquanto a aba do navegador estiver aberta. Clicar no menu da lista em que já se está limpa os filtros.
 - **Movimentação** com motivo obrigatório e histórico (quem, quando, de onde, para onde).
 - **Auditoria** de toda criação, edição, exclusão, movimentação, importação e alteração de cadastros.
-- **Cadastros** de setores, locais e categorias (renomear e desativar).
+- **Cadastros** de setores, locais, categorias, origens (renomear e desativar) e formatos de número.
 - **Perfis:** Administrador (tudo), Técnico (cadastra, edita e move bens) e Consulta (só vê).
 
 ## Rodar em desenvolvimento
@@ -149,6 +149,10 @@ Em **Admin > Aparência**, sem mexer no código:
 - **Cores:** principal, rodapé e destaque. Os outros tons saem da cor principal; se ela for clara demais para texto branco, o sistema usa a versão mais escura mais próxima.
 
 A tela mostra uma prévia antes de salvar. Vale para todos os usuários, para a tela de login, o ícone da aba e o Excel do Resumo.
+
+Em **Admin > Origens**, diga de quem podem ser os bens (próprio, cedido por outra instituição…), qual já vem escolhida e quais não cobram número de série.
+
+Em **Admin > Formatos de número**, diga como são os números de patrimônio: com o que começam, quantos dígitos têm e com o que terminam. Por exemplo, "começa com `77`, depois 12 dígitos". Um formato pode valer para todos os bens ou só para os de uma origem. A tela tem um campo para testar números. Mudar um formato reavalia na hora os bens já cadastrados.
 
 No código, as telas usam só as cores de `src/app/globals.css` (`blue` é a cor principal; não use cor solta). O padrão fica em `src/lib/aparencia.ts`, e o cálculo dos tons, em `src/lib/cores.ts`.
 

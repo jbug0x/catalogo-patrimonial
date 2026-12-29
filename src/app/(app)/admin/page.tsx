@@ -10,6 +10,8 @@ const ATALHOS = [
   { href: "/admin/cadastros?tipo=locais", titulo: "Locais", texto: "Salas, andares, prédios…" },
   { href: "/admin/cadastros?tipo=setores", titulo: "Setores", texto: "Unidades responsáveis pelos bens." },
   { href: "/admin/cadastros?tipo=categorias", titulo: "Categorias", texto: "Computadores, Monitores, Rede…" },
+  { href: "/admin/cadastros?tipo=origens", titulo: "Origens", texto: "De quem é o bem: próprio, cedido…" },
+  { href: "/admin/formatos", titulo: "Formatos de número", texto: "Como são os números de patrimônio daqui." },
   { href: "/admin/aparencia", titulo: "Aparência", texto: "Nome, logo e cores da sua instituição." },
   { href: "/admin/usuarios", titulo: "Usuários", texto: "Acesso e perfis (Administrador, Técnico, Consulta)." },
 ];

@@ -4,10 +4,9 @@ import { notFound } from "next/navigation";
 import { z } from "zod";
 import { Cartao, classesBotao, classesTitulo, cx, Selo } from "@/components/ui";
 import { exigirUsuario } from "@/lib/auth";
-import { formatarData, rotuloConservacao, rotuloOrigem, rotuloStatus } from "@/lib/bens";
+import { formatarData, rotuloConservacao, rotuloStatus } from "@/lib/bens";
 import { obterBem } from "@/lib/consultas-bens";
 import { db } from "@/db";
-import { FORMATOS } from "@/lib/patrimonio";
 import { TIPOS_PENDENCIA } from "@/lib/pendencias";
 import { painelDePendencias } from "@/lib/pendencias-bd";
 import { ehAdministrador, podeEditar } from "@/lib/perfis";
@@ -62,7 +61,7 @@ export default async function PaginaBem({ params, searchParams }: PageProps<"/be
     ["Nº de série", bem.numSerie],
     ["Local", bem.local],
     ["Setor", bem.setor],
-    ["Origem", rotuloOrigem(bem.origem)],
+    ["Origem", bem.origem],
     ["Conservação", rotuloConservacao(bem.conservacao)],
   ];
 
@@ -97,9 +96,7 @@ export default async function PaginaBem({ params, searchParams }: PageProps<"/be
           </p>
           <div className="mt-2 flex flex-wrap gap-1.5">
             <Selo cor={status.cor}>{status.rotulo}</Selo>
-            {principal && principal.formato !== "padrao" && (
-              <Selo cor={principal.formato === "fora_padrao" ? "vermelho" : "cinza"}>{FORMATOS[principal.formato]}</Selo>
-            )}
+            {principal && !principal.ok && <Selo cor="vermelho">Fora do padrão</Selo>}
           </div>
         </div>
         {editor && (
@@ -186,7 +183,7 @@ export default async function PaginaBem({ params, searchParams }: PageProps<"/be
                   <dt className="text-slate-600">Outros números (antigos/secundários)</dt>
                   <dd className="mt-0.5 flex flex-wrap gap-1.5">
                     {secundarios.map((n) => (
-                      <span key={n.numero} className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-xs text-slate-800" title={FORMATOS[n.formato]}>
+                      <span key={n.numero} className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-xs text-slate-800" title={n.ok ? (n.formato ?? undefined) : "Fora do padrão"}>
                         {n.numero}
                       </span>
                     ))}

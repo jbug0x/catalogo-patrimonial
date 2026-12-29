@@ -64,6 +64,20 @@
       "when": 1798561342305,
       "tag": "0008_aparencia",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1798562206989,
+      "tag": "0009_origens_e_formatos",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1798562208356,
+      "tag": "0010_remove_origem_e_formato_fixos",
+      "breakpoints": true
     }
   ]
 }

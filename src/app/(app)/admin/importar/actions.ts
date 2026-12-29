@@ -19,6 +19,7 @@ import { abrirPlanilha, ErroPlanilha } from "@/lib/importacao/planilha";
 import { detectarTabelas, tabelaNaLinha, type TabelaDetectada } from "@/lib/importacao/tabelas";
 import { detectarPendencias, type Pendencia } from "@/lib/pendencias";
 import { bensParaPendencias } from "@/lib/pendencias-bd";
+import { lerRegras } from "@/lib/regras-bd";
 
 const TAMANHO_MAXIMO = 10 * 1024 * 1024;
 const AMOSTRA_POR_TABELA = 5;
@@ -75,11 +76,12 @@ async function planejar(dados: FormData) {
   }
   const config = esquemaImportacao.safeParse(json);
   if (!config.success) throw new ErroPlanilha(config.error.issues[0].message);
-  const [atuais, cadastradas] = await Promise.all([
+  const [atuais, cadastradas, regras] = await Promise.all([
     bensParaPendencias(db),
     db.select({ nome: categorias.nome, tipo: categorias.tipo }).from(categorias),
+    lerRegras(db),
   ]);
-  return { nome, hash, atuais, plano: planejarImportacao(grades, config.data, existentesDe(atuais, cadastradas)) };
+  return { nome, hash, atuais, regras, plano: planejarImportacao(grades, config.data, regras, existentesDe(atuais, cadastradas)) };
 }
 
 /** Primeiro passo: que tabelas o arquivo tem e o que parece ser cada coluna. */
@@ -87,11 +89,11 @@ export async function abrirArquivo(dados: FormData): Promise<ArquivoAberto | Err
   await exigirAdmin();
   return comErros(async () => {
     const { nome, hash, grades } = await lerArquivo(dados);
-    const [feitas, [{ n }]] = await Promise.all([tabelasJaImportadas(db, hash), db.select({ n: count() }).from(bens)]);
+    const [feitas, [{ n }], { origens }] = await Promise.all([tabelasJaImportadas(db, hash), db.select({ n: count() }).from(bens), lerRegras(db)]);
     return {
       hash,
       nome,
-      abas: grades.map((g) => ({ aba: g.aba, oculta: g.oculta, tabelas: detectarTabelas(g) })),
+      abas: grades.map((g) => ({ aba: g.aba, oculta: g.oculta, tabelas: detectarTabelas(g, origens) })),
       jaImportadas: Object.fromEntries([...feitas].map(([id, quando]) => [id, quando.toISOString()])),
       bensNoBanco: n,
     };
@@ -102,12 +104,12 @@ export async function abrirArquivo(dados: FormData): Promise<ArquivoAberto | Err
 export async function relerAba(dados: FormData): Promise<{ tabelas: TabelaDetectada[] } | Erro> {
   await exigirAdmin();
   return comErros(async () => {
-    const { grades } = await lerArquivo(dados);
+    const [{ grades }, { origens }] = await Promise.all([lerArquivo(dados), lerRegras(db)]);
     const g = grades.find((x) => x.aba === dados.get("aba"));
     if (!g) throw new ErroPlanilha("Aba não encontrada no arquivo.");
     const texto = String(dados.get("linha") ?? "");
-    if (!texto) return { tabelas: detectarTabelas(g) };
-    const tabela = /^[1-9]\d{0,6}$/.test(texto) ? tabelaNaLinha(g, Number(texto)) : null;
+    if (!texto) return { tabelas: detectarTabelas(g, origens) };
+    const tabela = /^[1-9]\d{0,6}$/.test(texto) ? tabelaNaLinha(g, Number(texto), origens) : null;
     if (!tabela) throw new ErroPlanilha(`Não há dados abaixo da linha ${texto} nesta aba.`);
     return { tabelas: [{ ...tabela, sugerida: true }] };
   });
@@ -117,14 +119,14 @@ export async function relerAba(dados: FormData): Promise<{ tabelas: TabelaDetect
 export async function preverImportacao(dados: FormData): Promise<Previa | Erro> {
   await exigirAdmin();
   return comErros(async () => {
-    const { plano, atuais } = await planejar(dados);
+    const { plano, atuais, regras } = await planejar(dados);
     const observacoes = new Map<string, string[]>();
     for (const b of plano.bens) {
       for (const o of b.observacoes) observacoes.set(o, [...(observacoes.get(o) ?? []), `${b.aba} ${b.linha}`]);
     }
     // Junto com o que já está no sistema, para achar número repetido entre os dois.
     const novos = new Set(plano.bens.map((b) => b.ref));
-    const pendencias = detectarPendencias([...atuais, ...bensDoPlanoParaPendencias(plano)]).filter((p) =>
+    const pendencias = detectarPendencias([...atuais, ...bensDoPlanoParaPendencias(plano)], regras).filter((p) =>
       p.bemIds.some((id) => novos.has(id)),
     );
     return {

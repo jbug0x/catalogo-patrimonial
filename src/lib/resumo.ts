@@ -1,6 +1,6 @@
 // Contas do Resumo: funções puras sobre os bens já filtrados. As mesmas alimentam os
 // gráficos, a tabela e o Excel, para os três mostrarem sempre os mesmos números.
-import type { Conservacao, OrigemBem, StatusBem, TipoCategoria } from "@/db/schema";
+import type { Conservacao, StatusBem, TipoCategoria } from "@/db/schema";
 import { CONSERVACOES } from "./bens";
 import { resumirPendencias, type Pendencia } from "./pendencias";
 
@@ -23,7 +23,7 @@ export type LinhaResumo = {
   local: string | null;
   conservacao: Conservacao | null;
   status: StatusBem;
-  origem: OrigemBem;
+  origem: string;
   observacao: string | null;
   nomeRede: string | null;
   licenca: string | null;

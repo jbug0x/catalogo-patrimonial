@@ -73,7 +73,7 @@ export const esquemaTabela = z
     fixos: z.object({ descricao: textoFixo, categoria: textoFixo, setor: textoFixo, local: textoFixo }),
     /** Sem coluna nem valor fixo de categoria: descobrir pela descrição. */
     categoriaAutomatica: z.boolean(),
-    origem: z.enum(["procon", "sebrae", "outro"]),
+    origemId: z.uuid("Escolha a origem dos bens."),
   })
   .superRefine((t, ctx) => {
     const usados = Object.values(t.colunas);

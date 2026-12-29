@@ -1,20 +1,21 @@
 import { describe, expect, it } from "vitest";
 import { tipoCategoriaPeloNome } from "@/lib/patrimonio";
 import { detectarPendencias, type BemParaPendencias } from "@/lib/pendencias";
+import { CEDIDA, PROPRIA, REGRAS } from "./apoio/regras";
 
 const completo = (extra: Partial<BemParaPendencias> = {}): BemParaPendencias => ({
   id: "a",
   rotulo: "Frigobar",
   categoria: "Eletrodomésticos",
   tipo: "geral",
-  origem: "procon",
+  origemId: PROPRIA,
   status: "ativo",
   numSerie: "S1",
   semPatrimonio: false,
   temLocal: true,
   temSetor: true,
   temConservacao: true,
-  numeros: [{ numero: "77000000090001", tipo: "principal", formato: "padrao" }],
+  numeros: [{ numero: "77000000090001", tipo: "principal" }],
   computador: null,
   ...extra,
 });
@@ -25,7 +26,7 @@ const pc = (c: Partial<NonNullable<BemParaPendencias["computador"]>> = {}, extra
     computador: { nomeRede: "PC", licenca: "x", temMonitor: false, monitorMesmoPatrimonio: false, monitorSemPatrimonio: false, monitores: [], ...c },
     ...extra,
   });
-const tipos = (...bens: BemParaPendencias[]) => detectarPendencias(bens).map((p) => p.tipo);
+const tipos = (...bens: BemParaPendencias[]) => detectarPendencias(bens, REGRAS).map((p) => p.tipo);
 
 describe("regras de pendência", () => {
   it("bem completo não tem pendência", () => {
@@ -57,12 +58,12 @@ describe("regras de pendência", () => {
     expect(tipos(pc({ temMonitor: true, monitorSemPatrimonio: true }))).toEqual([]);
   });
 
-  it("bem do Sebrae não precisa de série", () => {
+  it("origem que dispensa a série não é cobrada", () => {
     const monitor = completo({ id: "m", tipo: "monitor", numSerie: null });
-    expect(tipos({ ...pc(), numSerie: null, origem: "sebrae" })).toEqual([]);
-    expect(tipos({ ...monitor, origem: "sebrae" })).toEqual([]);
-    expect(tipos({ ...pc(), numSerie: null, origem: "procon" })).toEqual(["computador_sem_serie"]);
-    expect(tipos({ ...monitor, origem: "procon" })).toEqual(["sem_serie"]);
+    expect(tipos({ ...pc(), numSerie: null, origemId: CEDIDA })).toEqual([]);
+    expect(tipos({ ...monitor, origemId: CEDIDA })).toEqual([]);
+    expect(tipos({ ...pc(), numSerie: null, origemId: PROPRIA })).toEqual(["computador_sem_serie"]);
+    expect(tipos({ ...monitor, origemId: PROPRIA })).toEqual(["sem_serie"]);
   });
 
   it("só cobra série de computador e monitor", () => {
@@ -73,15 +74,15 @@ describe("regras de pendência", () => {
 
   it("outro código vale no lugar da série do monitor, mas não do computador", () => {
     const numeros: BemParaPendencias["numeros"] = [
-      { numero: "77000000090001", tipo: "principal", formato: "padrao" },
-      { numero: "009901", tipo: "secundario", formato: "antigo" },
+      { numero: "77000000090001", tipo: "principal" },
+      { numero: "009901", tipo: "secundario" },
     ];
     expect(tipos(completo({ tipo: "monitor", numSerie: null, numeros }))).toEqual([]);
     expect(tipos(pc({}, { numSerie: null, numeros }))).toEqual(["computador_sem_serie"]);
   });
 
   it("só com outro código, continua sem patrimônio", () => {
-    expect(tipos(completo({ numeros: [{ numero: "009901", tipo: "secundario", formato: "antigo" }] }))).toEqual(["sem_patrimonio"]);
+    expect(tipos(completo({ numeros: [{ numero: "009901", tipo: "secundario" }] }))).toEqual(["sem_patrimonio"]);
   });
 
   it("computador precisa dizer se tem monitor, e cadastrá-lo se tiver", () => {
@@ -90,7 +91,7 @@ describe("regras de pendência", () => {
     expect(tipos(pc({ temMonitor: true, monitores: [{ monitorId: null, valorOriginal: "77000000090099" }] }))).toEqual([
       "monitor_nao_encontrado",
     ]);
-    const monitor = completo({ id: "m", tipo: "monitor", numSerie: "S2", numeros: [{ numero: "77000000090006", tipo: "principal", formato: "padrao" }] });
+    const monitor = completo({ id: "m", tipo: "monitor", numSerie: "S2", numeros: [{ numero: "77000000090006", tipo: "principal" }] });
     expect(tipos(pc({ temMonitor: true, monitores: [{ monitorId: "m", valorOriginal: null }] }), monitor)).toEqual([]);
   });
 
@@ -100,7 +101,7 @@ describe("regras de pendência", () => {
   });
 
   it("sinaliza número e série repetidos uma vez, citando os dois bens", () => {
-    const p = detectarPendencias([completo(), completo({ id: "b", numSerie: "s1" })]);
+    const p = detectarPendencias([completo(), completo({ id: "b", numSerie: "s1" })], REGRAS);
     expect(p.map((x) => [x.tipo, x.bemIds])).toEqual([
       ["numero_repetido", ["a", "b"]],
       ["serie_repetida", ["a", "b"]],

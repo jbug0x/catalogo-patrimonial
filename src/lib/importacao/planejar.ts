@@ -3,18 +3,18 @@
 //
 // Regra principal: importar COMO ESTÁ. Nada é corrigido; o que não dá para gravar
 // literalmente (ex.: "NÃO INFORMADO" num campo de local) fica anotado em `observacoes`.
-import type { Conservacao, FormatoNumero, OrigemBem, StatusBem, TipoCategoria } from "@/db/schema";
+import type { Conservacao, StatusBem, TipoCategoria } from "@/db/schema";
 import { STATUS } from "../bens";
 import {
   categoriaPelaDescricao,
   chaveDeNome,
-  classificarNumero,
   ehSemPatrimonio,
   normalizarTexto,
   separarNumeros,
   tipoCategoriaPeloNome,
 } from "../patrimonio";
 import type { BemParaPendencias } from "../pendencias";
+import { segueFormato, type Regras } from "../regras";
 import { idTabela, letraDaColuna, type Campo, type ConfigImportacao, type ConfigTabela } from "./campos";
 import { ErroPlanilha, type Grade } from "./planilha";
 
@@ -34,13 +34,13 @@ export type BemPlanejado = {
   marca: string | null;
   modelo: string | null;
   numSerie: string | null;
-  origem: OrigemBem;
+  origemId: string;
   conservacao: Conservacao | null;
   status: StatusBem;
   local: string | null;
   setor: string | null;
   observacao: string | null;
-  numeros: { numero: string; tipo: "principal" | "secundario"; formato: FormatoNumero }[];
+  numeros: { numero: string; tipo: "principal" | "secundario" }[];
   computador: null | {
     nomeRede: string | null;
     licenca: string | null;
@@ -99,18 +99,17 @@ const CONSERVACAO: Record<string, Conservacao> = {
 /** Textos que, na coluna de local, querem dizer "não sabemos onde está". */
 const LOCAL_VAZIO = new Set(["nao informado", "?", "sem local"]);
 
-function numerosDe(principal: string, outros: string[], origem: OrigemBem): BemPlanejado["numeros"] {
+function numerosDe(principal: string, outros: string[]): BemPlanejado["numeros"] {
   const separar = (t: string) => (!t || ehSemPatrimonio(t) ? [] : separarNumeros(t));
   const doCampo = separar(principal);
   const todos = [...new Set([...doCampo, ...outros.flatMap(separar)])];
   return todos.map((numero, i) => ({
     numero,
     tipo: i === 0 && doCampo.length ? "principal" : "secundario",
-    formato: classificarNumero(numero, origem),
   }));
 }
 
-function planejarTabela(g: Grade, t: ConfigTabela, nome: string, tipos: Existentes["tipos"]): BemPlanejado[] {
+function planejarTabela(g: Grade, t: ConfigTabela, nome: string, tipos: Existentes["tipos"], regras: Regras): BemPlanejado[] {
   const cabecalho = g.linhas.get(t.linhaCabecalho);
   const mapeadas = Object.entries(t.colunas).map(([c, campo]) => [Number(c), campo] as const);
   if (mapeadas.some(([c]) => c < t.colInicio || c > t.colFim)) {
@@ -127,6 +126,9 @@ function planejarTabela(g: Grade, t: ConfigTabela, nome: string, tipos: Existent
   };
   for (let c = t.colInicio; c <= t.colFim; c++) if (cabecalho?.has(c)) tituloDe(c);
 
+  // Número que segue um formato com prefixo não perdeu zeros à esquerda.
+  const comPrefixo = (n: string) => regras.formatos.some((f) => /^[^0]/.test(f.prefixo) && segueFormato(n, f));
+
   const planejados: BemPlanejado[] = [];
   for (const [linha, celulas] of g.linhas) {
     if (linha <= t.linhaCabecalho || linha > t.linhaFim) continue;
@@ -140,7 +142,7 @@ function planejarTabela(g: Grade, t: ConfigTabela, nome: string, tipos: Existent
     if (mapeadas.every(([c]) => !texto(c))) continue; // linha vazia
 
     const observacoes: string[] = [];
-    if (de("patrimonio").some((c) => celulas.get(c)?.numerico && !/^77\d{12}$/.test(texto(c)))) {
+    if (de("patrimonio").some((c) => celulas.get(c)?.numerico && !comPrefixo(texto(c)))) {
       observacoes.push("O patrimônio estava gravado como número no Excel; zeros à esquerda podem ter se perdido.");
     }
     const ou = (campo: "descricao" | "categoria" | "setor" | "local") => (de(campo).length ? v(campo) : t.fixos[campo]);
@@ -172,7 +174,7 @@ function planejarTabela(g: Grade, t: ConfigTabela, nome: string, tipos: Existent
     }
     const setor = ou("setor") || null;
     const numSerie = v("numSerie") || null;
-    const numeros = numerosDe(v("patrimonio"), de("outrosNumeros").map(texto), t.origem);
+    const numeros = numerosDe(v("patrimonio"), de("outrosNumeros").map(texto));
     const monitor = v("monitor");
     const temDadosDePc = nomeRede || v("licenca") || v("guiche") || monitor;
     const tipo = (categoria && tipos.get(chaveDeNome(categoria))) || tipoCategoriaPeloNome(categoria);
@@ -196,7 +198,7 @@ function planejarTabela(g: Grade, t: ConfigTabela, nome: string, tipos: Existent
       marca: v("marca") || null,
       modelo: v("modelo") || null,
       numSerie,
-      origem: t.origem,
+      origemId: t.origemId,
       conservacao,
       status,
       local,
@@ -231,6 +233,7 @@ function unicos(valores: (string | null)[]) {
 export function planejarImportacao(
   grades: Grade[],
   { tabelas, pularExistentes }: ConfigImportacao,
+  regras: Regras,
   existentes: Existentes = nadaExiste(),
 ): PlanoImportacao {
   const abas: PlanoImportacao["abas"] = [];
@@ -244,8 +247,9 @@ export function planejarImportacao(
     const nome = tabelas.filter((o) => o.aba === t.aba).length > 1 ? idTabela(t) : t.aba;
     if (vistas.has(idTabela(t))) throw new ErroPlanilha(`A tabela "${nome}" foi escolhida duas vezes.`);
     vistas.add(idTabela(t));
+    if (!regras.origens.some((o) => o.id === t.origemId)) throw new ErroPlanilha(`Tabela "${nome}": a origem escolhida não existe mais.`);
 
-    const lidos = planejarTabela(g, t, nome, existentes.tipos);
+    const lidos = planejarTabela(g, t, nome, existentes.tipos, regras);
     const novos = lidos.filter((b) => {
       const numero = b.numeros.find((n) => n.tipo === "principal")?.numero;
       const existe = numero ? existentes.numeros.has(numero) : b.numSerie !== null && existentes.series.has(b.numSerie);
@@ -290,7 +294,7 @@ export function bensDoPlanoParaPendencias(plano: PlanoImportacao): BemParaPenden
     rotulo: b.rotulo,
     categoria: b.categoria,
     tipo: b.tipo,
-    origem: b.origem,
+    origemId: b.origemId,
     status: b.status,
     numSerie: b.numSerie,
     // Mesmo escrito "SEM PATRIMÔNIO", fica para alguém conferir e marcar.

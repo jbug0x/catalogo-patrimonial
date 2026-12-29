@@ -4,17 +4,20 @@ import { afterAll, beforeAll, describe, expect, inject, it } from "vitest";
 import { criarBd } from "@/db/conexao";
 import { auditoria, bemNumeros, bens, categorias, computadores, computadorMonitores, fotosBem, movimentacoes, usuarios } from "@/db/schema";
 import { excluirBem } from "@/lib/excluir";
+import { origemPadrao } from "@/lib/regras";
+import { lerRegras } from "@/lib/regras-bd";
 
 const url = inject("urlBancoTeste");
 
 describe.skipIf(!url)("excluir bem", () => {
   const { bd, conexao } = url ? criarBd(url, 2) : ({} as ReturnType<typeof criarBd>);
   const n = Date.now();
+  let origemId: string;
   let usuarioId: string, catPc: string, catMonitor: string;
   const excluir = (id: string) => excluirBem(bd, id, "Cadastrado por engano", { usuarioId, ip: null });
   const novo = async (categoriaId: string, numero?: string) => {
-    const [b] = await bd.insert(bens).values({ descricao: "x", categoriaId, origem: "procon" }).returning({ id: bens.id, codigo: bens.codigo });
-    if (numero) await bd.insert(bemNumeros).values({ bemId: b.id, numero, tipo: "principal", formato: "padrao" });
+    const [b] = await bd.insert(bens).values({ descricao: "x", categoriaId, origemId }).returning({ id: bens.id, codigo: bens.codigo });
+    if (numero) await bd.insert(bemNumeros).values({ bemId: b.id, numero, tipo: "principal" });
     return b;
   };
   const pcCom = async (...monitores: { monitorId: string | null; valorOriginal: string | null }[]) => {
@@ -30,6 +33,7 @@ describe.skipIf(!url)("excluir bem", () => {
       .where(eq(computadorMonitores.computadorId, pcId));
 
   beforeAll(async () => {
+    origemId = origemPadrao((await lerRegras(bd)).origens).id;
     const id = async (q: Promise<{ id: string }[]>) => (await q)[0].id;
     usuarioId = await id(bd.insert(usuarios).values({ nome: "Excluir", login: `excluir-${n}`, senhaHash: "x" }).returning({ id: usuarios.id }));
     catPc = await id(bd.insert(categorias).values({ nome: `pc excluir ${n}`, tipo: "computador" }).returning({ id: categorias.id }));
@@ -45,7 +49,7 @@ describe.skipIf(!url)("excluir bem", () => {
     const outro = await novo(catPc, "77000000070001");
     const m = await novo(catMonitor, "77000000070002");
     const pc = await pcCom({ monitorId: m.id, valorOriginal: null });
-    await bd.insert(bemNumeros).values({ bemId: pc.id, numero: "77000000070003", tipo: "principal", formato: "padrao" });
+    await bd.insert(bemNumeros).values({ bemId: pc.id, numero: "77000000070003", tipo: "principal" });
     await bd.insert(fotosBem).values({ bemId: pc.id, chave: `fotos/${n}.jpg`, chaveMiniatura: `fotos/${n}-mini.jpg` });
     await bd.insert(movimentacoes).values({ bemId: pc.id, motivo: "x" });
 
